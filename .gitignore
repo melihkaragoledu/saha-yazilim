@@ -1,0 +1,6 @@
+# derlenen programlar ve çıktılar
+*.exe
+*.o
+*.bin
+/*.html
+/*.txt

@@ -1,0 +1,89 @@
+// Çanta ünitesi: kitin merkezi.
+//
+// Telsizden gelen mesajları kazazedelerin kaydına işler, personelin ziyaretini yürütür,
+// kol ünitesine ve bilekliklere gidecek mesajları hazırlar. Donanımdan bağımsızdır:
+// gelen her mesaj mesajAl() ile verilir, saniyede bir saniye() çağrılır; mesajları
+// telsizle göndermek donanım gelince yazılacak (10. adım). Bilgisayarda test edilir;
+// simülatör de bütün mesajları bunun üzerinden gönderir.
+//
+// Kurallar:
+//   - Bozuk mesaj, başka kitin mesajı ya da kitte olmayan kazazedenin mesajı yok sayılır.
+//   - Bilekliğin düğmesine basılınca o kazazedenin ziyareti başlar. Başka bir kazazedenin
+//     ziyareti sürüyorsa o ziyaret "atla" ile biter, o ana kadar bilinenler kayda yazılır
+//     (proje kararı: personel kötüleşen kazazedeye gitmek için ziyareti yarıda bırakabilir).
+//     Aynı kazazedenin ziyareti sürüyorsa düğme yok sayılır (iki kez gelen mesaj).
+//   - Personelin girişi yalnız sürmekte olan ziyarete ve o ziyaretin şu anki ekranına
+//     uyuyorsa işlenir.
+//   - Sıradaki kazazede, sürmekte olan ziyaretin kazazedesi dışında sıradaki ilk
+//     kazazededir (sira.h). Onun bilekliği yanıp söner; personel kazazedeyi kolay bulur.
+//   - QR metni kol ünitesi istediği an, o anki değerlerle hazırlanır. Kol ünitesi dakikada
+//     bir isterse QR dakikada bir yenilenir (danışman: dinamik QR).
+//   - Test modu (mankende deney): kol ünitesi bir kazazedeyi isteyince çanta onun anlık
+//     değerlerini saniyede bir gönderir; kol ünitesi testi bitirince durur.
+
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "kayit.h"
+#include "mesaj.h"
+
+class Canta {
+ public:
+  explicit Canta(int kitNo);
+
+  // Telsizden gelen mesaj; simdiMs mesajın geldiği an. Döner: mesaj işlendi mi.
+  bool mesajAl(const uint8_t m[], int uzunluk, uint32_t simdiMs);
+
+  // Saniyede bir: kazazedelerin kaydını ve sürmekte olan ziyareti günceller.
+  void saniye(uint32_t simdiMs);
+
+  // Gönderilecek mesajlar. Döner: mesajın uzunluğu; gönderilecek mesaj yoksa 0.
+  // m en az kMesajEnFazlaBayt yer almalı.
+  int ekranMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const;     // kol ünitesine, saniyede bir
+  int yanipSonMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const;  // sıradakinin bilekliğine
+  int qrParcaAdedi() const;                                     // son istenen QR metni
+  int qrParcaMesajiHazirla(int parca, uint8_t m[]) const;
+  int degerMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const;    // test modunda kol ünitesine
+
+  // Kalıcı bellek (kayit.h): çanta açılınca, ilk mesajdan önce bir kez yukle(), sonra
+  // dakikada bir kaydet(). Döner: başarılı mı. Sürmekte olan ziyaret, test modu, QR ve
+  // "bakılmamış kazazede var" bilgisi saklanmaz.
+  bool kaydet(uint32_t simdiMs, const char* dosya) const {
+    return kitKaydet(kit_, kKitBoyu, kitNo_, simdiMs, dosya);
+  }
+  bool yukle(uint32_t simdiMs, const char* dosya) {
+    return kitYukle(kit_, kKitBoyu, kitNo_, simdiMs, dosya);
+  }
+
+  EkranBilgisi ekranBilgisi(uint32_t simdiMs) const;
+  const Kazazede* kit() const { return kit_; }
+  int kitNo() const { return kitNo_; }
+
+ private:
+  bool ziyaretSuruyor() const;
+  bool siradaki(uint32_t simdiMs, SiraOgesi& o) const;
+  bool sensorOkumasi(MesajTuru tur, int kazazede, const uint8_t m[], uint32_t simdiMs);
+  bool dugme(int kazazede, uint32_t simdiMs);
+  bool giris(int kazazede, const uint8_t m[], uint32_t simdiMs);
+  bool oyku(int kazazede, const uint8_t m[]);
+  void qrHazirla(int kazazede, uint32_t simdiMs);
+
+  int kitNo_;
+  Kazazede kit_[kKitBoyu];
+  bool bakilmamisVar_ = false;  // personel bakılmamış kazazede olduğunu söyledi
+
+  // Son ziyaret. std::optional: ya bir ziyaret var ya yok. Biten ziyaret yenisi başlayana
+  // kadar kalır; kol ünitesi sonucunu gösterir.
+  std::optional<Ziyaret> ziyaret_;
+  int ziyaretKazazede_ = -1;
+
+  // Son istenen QR metni.
+  char qrYazi_[kQrEnFazlaBayt + 1] = {};
+  int qrUzunluk_ = 0;
+  int qrKazazede_ = -1;  // -1 = olay özeti
+  int qrMetinNo_ = 0;    // her yeni metinde bir artar
+
+  int testKazazede_ = -1;  // test modunda değerleri gönderilen kazazede; -1 = test yok
+};
