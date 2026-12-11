@@ -6,6 +6,8 @@
 //   - Bileklik saniyede bir okuma gönderir: temas, kıpırdama, kalite, nabız, oksijen.
 //   - Solunum sensörü saniyede bir durum okuması ve her nefeste bir okuma gönderir.
 //   - Maske saniyede bir okuma gönderir; 20 saniyede bir göz ölçümü biter.
+// Göz modülü elde tutulur, sürekli göndermez: simülatörün personeli ziyarette gözü ölçünce
+// kazazedenin o anki göz tepkisini gönderir (simulasyon.cpp).
 
 #pragma once
 
@@ -34,14 +36,13 @@ struct Fizyoloji {
   int nefes = 16;            // dakikadaki nefes; 0 = nefes yok
   int nabiz = 85;            // dakikadaki nabız; 0 = nabız yok
   int spo2 = 98;             // oksijen yüzdesi
-  bool komutaUyar = true;    // yetişkin: komutaya uyuyor mu?
-  Avpu avpu = Avpu::Uyanik;  // çocuk ve bebek
-  int gozHareket = 30;       // bir göz ölçümünde hareket görülme olasılığı (yüzde)
+  GozTepkisi goz = GozTepkisi::Normal;  // göz modülünün ölçeceği göz tepkisi
+  int gozHareket = 30;       // maskenin bir göz ölçümünde hareket görülme olasılığı (yüzde)
   int sicaklik = 345;        // maskenin ölçtüğü deri sıcaklığı, onda bir °C
 };
 
-// Durum basMs ile bitisMs arasında hedefe doğru değişir: sayılar doğrusal kayar, bilinç
-// bitisMs'de değişir. basMs == bitisMs ani değişimdir (ör. nefesin durması).
+// Durum basMs ile bitisMs arasında hedefe doğru değişir: sayılar doğrusal kayar, göz
+// tepkisi bitisMs'de değişir. basMs == bitisMs ani değişimdir (ör. nefesin durması).
 struct Degisim {
   uint32_t basMs = 0;
   uint32_t bitisMs = 0;

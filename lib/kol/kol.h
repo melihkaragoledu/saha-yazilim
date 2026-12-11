@@ -11,7 +11,7 @@
 //   - Eğitimsiz kullanıcı için günlük dil ve büyük düğmeler: bir sayfada en çok 4 düğme,
 //     ekranda tek soru. Zemin rengi kazazedenin rengi.
 //   - Sayfalar:
-//       Bekle  gidilecek kazazede yok; sıradaki bilinç sorusuna kalan süre.
+//       Bekle  gidilecek kazazede yok; sıradaki göz ölçümüne kalan süre.
 //       Git    "H-03'e git" ve nedeni. O kazazedenin bilekliği yanıp söner.
 //       Soru   ziyaret: çantadaki ziyaretin ekranı (akis.h), günlük dille.
 //       Uyari  ziyaret sürerken başka bir kazazede kırmızıya döndü: "Git" ziyareti bırakır
@@ -85,7 +85,7 @@ bool qrResmiYap(const char* yazi, uint8_t resim[kQrResimBayt]);
 struct Gorunum {
   Sayfa sayfa = Sayfa::Bekle;
   int kazazede = -1;           // sayfanın kazazedesi (0 = H-01); -1 = yok ya da yeni kazazede
-  Renk renk = Renk::Belirsiz;  // zemin rengi; Belirsiz = gri
+  Renk renk = Renk::Belirsiz;  // zemin rengi; Belirsiz = gri, Mor = mor
   char baslik[kSatirBoyu] = {};  // büyük yazı
   char satir1[kSatirBoyu] = {};
   char satir2[kSatirBoyu] = {};
@@ -134,7 +134,7 @@ class KolUnitesi {
  private:
   // Personelin düğmeyle yaptığı işler. "Tamam" (öykü) "Geri" ile aynı işi yapar.
   enum class Is {
-    Menu, Geri, Bakilmamis, Yetiskin, Cocuk, Bebek, Evet, Hayir, MaskeYok, Bitir, Git, Kal,
+    Menu, Geri, Bakilmamis, Yetiskin, Cocuk, Bebek, MaskeYok, Bitir, Git, Kal,
     Oyku, Isaretle, OykuSonraki, Qr, QrSonraki, Kapat, Test, TestSonraki, Sifirla
   };
 
@@ -172,7 +172,7 @@ class KolUnitesi {
   Sayfa acik_ = Sayfa::Bekle;  // personelin açtığı sayfa: Menu, Oyku, Qr ya da Test; Bekle = yok
   bool bakilmamis_ = false;
   int kalKazazede_ = -1;       // uyarısına "Kal" denen kazazede: bu ziyarette yeniden sorulmaz
-  bool cevapVar_ = false;      // personel ziyaretin bir sorusunu cevapladı, ekran değişmedi
+  bool cevapVar_ = false;      // personel ziyaretin bir ekranına giriş yaptı, ekran değişmedi
   Ekran cevapEkrani_ = Ekran::Bitti;  // cevaplanan soru
   int sonHedef_ = -2;          // Git sayfasındaki son hedef; -1 yeni kazazede, -2 Git sayfası yok
   uint32_t uyariMs_ = 0;       // uyarı titreşiminin son başladığı an

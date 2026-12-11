@@ -30,11 +30,11 @@ constexpr int32_t kIsikSonukMs = 500;
 
 class BileklikIsigi {
  public:
-  void yanipSon(uint32_t simdiMs);     // bu bilekliğe "yanıp sön" mesajı geldi
-  bool yanik(uint32_t simdiMs) const;  // ışık şu an yanık mı
+  void yanipSon(uint32_t simdiMs);            // bu bilekliğe "yanıp sön" mesajı geldi
+  bool yanipSonuyor(uint32_t simdiMs) const;  // son mesajın üstünden 2 saniye geçmedi
+  bool yanik(uint32_t simdiMs) const;         // ışık şu an yanık mı
 
  private:
-  bool yanipSonuyor(uint32_t simdiMs) const;
 
   bool mesajGeldi_ = false;  // en az bir mesaj geldi
   uint32_t basMs_ = 0;       // yanıp sönmenin başladığı an

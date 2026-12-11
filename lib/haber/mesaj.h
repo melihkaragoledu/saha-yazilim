@@ -1,13 +1,14 @@
 // Haberleşme: kitin parçaları arasında giden mesajlar.
 //
-// Kitte çanta ünitesi (motor ve kayıt burada çalışır), kol ünitesi (personelin ekranı) ve
-// her kazazede için bileklik (nabız, oksijen, düğme), solunum sensörü ve göz maskesi var.
-// Hepsi yalnız çanta ünitesiyle konuşur; birbirleriyle konuşmazlar.
+// Kitte çanta ünitesi (motor ve kayıt burada çalışır), kol ünitesi (personelin ekranı), göz
+// modülü (personelin elinde, göz tepkisini ölçer) ve her kazazede için bileklik (nabız,
+// oksijen, düğme), solunum sensörü ve göz maskesi var. Hepsi yalnız çanta ünitesiyle
+// konuşur; birbirleriyle konuşmazlar.
 //
-// Kablosuz yöntemi elektronikçi seçecek (açık konu). Öneri: ESP-NOW. ESP32'ler bununla
-// Wi-Fi ağı ve modem olmadan doğrudan konuşur; bir mesaj en çok 250 bayt. Bu dosya yöntemden
-// bağımsızdır: mesajı bayt dizisine çevirir, gelen bayt dizisini okur. Bu yüzden
-// bilgisayarda test edilir.
+// Kablosuz yöntem (malzeme listesindeki sistem): merkezin kurduğu Wi-Fi ağında UDP (bkz.
+// donanim/README.md). Bir mesaj en çok 250 bayt (eski öneri ESP-NOW'un sınırı; kalabilir).
+// Bu dosya yöntemden bağımsızdır: mesajı bayt dizisine çevirir, gelen bayt dizisini okur.
+// Bu yüzden bilgisayarda test edilir.
 //
 // Eşleşme (proje kararı): kit hazırlanırken her cihaza kitin numarası, sensörlere bir de
 // kazazede numarası yazılır. Bir kazazedenin bilekliği, solunum sensörü ve maskesi aynı
@@ -20,7 +21,8 @@
 //   - Sensörler saniyede bir gönderir; kaybolan bir okumanın yerini sonraki alır. İki kez
 //     gelen nefes, solunum sensörünün 0,6 saniye kuralıyla tek nefes sayılır.
 //   - Personelin girişi hangi ekrana verildiğini de taşır. Ekran değiştiyse çanta girişi
-//     yok sayar: iki kez gelen "hayır" sıradaki soruyu cevaplamaz.
+//     yok sayar: iki kez gelen "maske yok" sıradaki ekranı geçmez.
+//   - İki kez gelen göz sonucu aynı ölçümü iki kez yazar; sonuç değişmez.
 //
 // Biçim: her değer bir bayt; sayılarda 255 = yok. Kit numarası, nabız, sıcaklık ve kalan
 // süre iki bayt (küçük bayt önce; 65535 = yok). Evet/hayır 1 ya da 0. Seçenekler (renk,
@@ -32,6 +34,8 @@
 //     Maske       maske → çanta, saniyede bir: takılı, göz (255 = ölçüm bitmedi), sıcaklık (2)
 //     Dugme       bileklik → çanta: personel bilekliğin düğmesine bastı, ziyaret başlar
 //     Giris       kol → çanta: cevaplanan ekran, giriş, yaş grubu (yalnız Tur girişinde okunur)
+//     Goz         göz modülü → çanta: göz tepkisi. Kazazede 255: modül kimin gözünü ölçtüğünü
+//                 bilmez; çanta sonucu sürmekte olan ziyarete yazar.
 //     Oyku        kol → çanta: öykü, var mı
 //     Bakilmamis  kol → çanta: bakılmamış kazazede var mı (kazazede 255)
 //     QrIste      kol → çanta: QR metni iste (kazazede 255 = olay özeti)
@@ -42,6 +46,8 @@
 //     TestIste    kol → çanta: test modunda bu kazazedenin değerlerini gönder (255 = test bitti)
 //     Degerler    çanta → kol, test modunda saniyede bir: renk, nabız (2), oksijen, nefes hızı,
 //                 nefes alıyor mu, bilekliğin ve solunum sensörünün durumu
+//     Durum       çanta → bileklik, saniyede bir, kullanımdaki her bilekliğe: Degerler'deki
+//                 değerler ve ziyaret sürüyor mu. Bileklik rengi ve değerleri gösterir.
 
 #pragma once
 
@@ -64,7 +70,9 @@ enum class MesajTuru {
   QrParca,
   YanipSon,
   TestIste,
-  Degerler
+  Degerler,
+  Goz,
+  Durum
 };
 
 constexpr int kKitBoyu = 10;  // kitteki bileklik: en çok 10 kazazede
@@ -79,18 +87,18 @@ constexpr int kQrEnFazlaParca = 8;
 constexpr int kQrEnFazlaBayt = kQrEnFazlaParca * kQrParcaYazi;  // 1600; en uzun metin ~810
 
 // Personelin kol ünitesinden girişi.
-enum class Giris { Tur, Evet, Hayir, MaskeYok, Atla };
+enum class Giris { Tur, MaskeYok, Atla };
 
 // Kol ünitesinin gösterdikleri; çanta saniyede bir gönderir.
 struct EkranBilgisi {
   bool siraVar = false;            // gidilecek kazazede var
   int siraKazazede = -1;           // sıradaki kazazede; -1 = yeni kazazede (boş bileklik tak)
-  Sebep sebep = Sebep::Bilinc;     // neden gidilecek
+  Sebep sebep = Sebep::Goz;        // neden gidilecek
   Renk siraRenk = Renk::Belirsiz;  // sıradaki kazazedenin rengi
   int ziyaretKazazede = -1;        // ziyaret edilen kazazede; -1 = ziyaret yok
   Ekran ekran = Ekran::Bitti;      // ziyaretin ekranı
-  Karar karar{Renk::Belirsiz, Adim::Hicbiri, Adim::Hicbiri};  // ziyaretin kararı
-  int kalanSn = -1;  // sıradaki bilinç sorma zamanına kalan saniye; -1 = yok
+  Karar karar{Renk::Belirsiz, Adim::Hicbiri};  // ziyaretin kararı
+  int kalanSn = -1;  // sıradaki göz ölçme zamanına kalan saniye; -1 = yok
   int kullanilan = 0;  // kullanımdaki bileklikler: değerlerinin toplamı, 1 = H01, 2 = H02, 4 = H03...
 };
 
@@ -119,6 +127,8 @@ int ekranMesaji(int kitNo, const EkranBilgisi& e, uint8_t m[]);
 int yanipSonMesaji(int kitNo, int kazazede, uint8_t m[]);
 int testIsteMesaji(int kitNo, int kazazede, uint8_t m[]);  // kazazede -1 = test bitti
 int degerMesaji(int kitNo, int kazazede, const Degerler& d, uint8_t m[]);
+int gozMesaji(int kitNo, GozTepkisi g, uint8_t m[]);
+int durumMesaji(int kitNo, int kazazede, const Degerler& d, bool ziyarette, uint8_t m[]);
 
 // Uzunluğu uzunluk bayt olan bir QR metni kaç parçada gider.
 int qrParcaSayisi(int uzunluk);
@@ -141,6 +151,8 @@ bool oykuOku(const uint8_t m[], Oyku& o, bool& var);
 bool bakilmamisOku(const uint8_t m[], bool& var);
 bool ekranOku(const uint8_t m[], EkranBilgisi& e);
 bool degerOku(const uint8_t m[], Degerler& d);
+bool gozOku(const uint8_t m[], GozTepkisi& g);
+bool durumOku(const uint8_t m[], Degerler& d, bool& ziyarette);
 
 // Kol ünitesi QR parçalarını burada birleştirir.
 struct QrToplayici {

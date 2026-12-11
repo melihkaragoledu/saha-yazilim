@@ -29,7 +29,7 @@ uint8_t evetHayir(bool b) {
   return 0;
 }
 
-// Bir dakikanın baytları bozuk değil mi: evet/hayır 0 ya da 1, renk 0-3.
+// Bir dakikanın baytları bozuk değil mi: evet/hayır 0 ya da 1, renk 0-4.
 bool dakikaGecerli(const uint8_t p[kDakikaBayt]) {
   return p[6] <= 1 && p[7] <= 1 && p[8] <= static_cast<int>(Renk::Belirsiz);
 }
@@ -95,6 +95,7 @@ const char* renkAdi(Renk r) {
     case Renk::Kirmizi: return "KIRMIZI";
     case Renk::Sari: return "SARI";
     case Renk::Yesil: return "YEŞİL";
+    case Renk::Mor: return "MOR";
     default: return "BELİRSİZ";
   }
 }
@@ -104,6 +105,7 @@ char renkHarfi(Renk r) {
     case Renk::Kirmizi: return 'K';
     case Renk::Sari: return 'S';
     case Renk::Yesil: return 'Y';
+    case Renk::Mor: return 'M';
     default: return '?';
   }
 }
@@ -113,7 +115,7 @@ const char* adimAdi(Adim a) {
     case Adim::Solunum: return "nefes";
     case Adim::SolunumHizi: return "nefes hızı";
     case Adim::Dolasim: return "nabız";
-    case Adim::Bilinc: return "bilinç";
+    case Adim::Goz: return "göz tepkisi";
     default: return "-";
   }
 }
@@ -131,36 +133,13 @@ const char* kOykuAdi[kOykuSayisi] = {"düşme", "kafa çarpması", "bayılma", "
 
 const char* kCubuk[8] = {"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"};
 
-// Olay özetinde kısa bilinç: yetişkinde komutaya uyar/uymaz, çocukta ve bebekte AVPU.
-const char* kisaBilinc(const Bulgular& b) {
-  if (b.yas == Yas::Yetiskin) {
-    if (b.komutaUyuyor == Cevap::Evet) return "uyar";
-    if (b.komutaUyuyor == Cevap::Hayir) return "uymaz";
-    return "?";
-  }
-  switch (b.avpu) {
-    case Avpu::Uyanik: return "A";
-    case Avpu::Sese: return "V";
-    case Avpu::AgriyaUygun: return "P";
-    case Avpu::AgriyaUygunsuz: return "P-";
-    case Avpu::Tepkisiz: return "U";
+const char* gozAdi(GozTepkisi g) {
+  switch (g) {
+    case GozTepkisi::Normal: return "normal";
+    case GozTepkisi::Gecikmeli: return "gecikmeli";
+    case GozTepkisi::Zayif: return "zayıf";
+    case GozTepkisi::Yok: return "yok";
     default: return "?";
-  }
-}
-
-const char* uzunBilinc(const Bulgular& b) {
-  if (b.yas == Yas::Yetiskin) {
-    if (b.komutaUyuyor == Cevap::Evet) return "komutaya uyuyor";
-    if (b.komutaUyuyor == Cevap::Hayir) return "komutaya uymuyor";
-    return "sorulmadı";
-  }
-  switch (b.avpu) {
-    case Avpu::Uyanik: return "A, uyanık";
-    case Avpu::Sese: return "V, sese tepki veriyor";
-    case Avpu::AgriyaUygun: return "P, ağrıya uygun tepki";
-    case Avpu::AgriyaUygunsuz: return "P, ağrıya uygunsuz tepki";
-    case Avpu::Tepkisiz: return "U, tepkisiz";
-    default: return "sorulmadı";
   }
 }
 
@@ -187,12 +166,9 @@ void spo2Yaz(char* s, int boyut, int spo2) {
 }
 
 // ATT'nin sırasında a (a. bileklik), b'den önce mi gelir? Önce renk (kırmızı, belirsiz,
-// sarı, yeşil), sonra kritik değer uyarısı olan, sonra bileklik numarası.
-bool attOnce(const Karar& a, int ia, const Karar& b, int ib) {
-  if (a.renk != b.renk) return renkSirasi(a.renk) < renkSirasi(b.renk);
-  const bool ka = a.kritikUyari != Adim::Hicbiri;
-  const bool kb = b.kritikUyari != Adim::Hicbiri;
-  if (ka != kb) return ka;
+// sarı, yeşil, mor), sonra bileklik numarası.
+bool attOnce(Renk a, int ia, Renk b, int ib) {
+  if (a != b) return renkSirasi(a) < renkSirasi(b);
   return ia < ib;
 }
 
@@ -301,13 +277,11 @@ int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut) {
   veri[3] = evetHayir(k.nefesYokGoruldu);
   veri[4] = evetHayir(k.maskeYok);
   veri[5] = static_cast<uint8_t>(b.yas);
-  veri[6] = static_cast<uint8_t>(b.komutaUyuyor);
-  veri[7] = static_cast<uint8_t>(b.avpu);
-  veri[8] = k.oyku;
-  veri[9] = static_cast<uint8_t>(k.ziyaretRengi);
-  veri[10] = static_cast<uint8_t>(k.ziyaretUyarisi);
-  yaz32(veri + 11, k.sonZiyaretMs);
-  veri[15] = parca;
+  veri[6] = static_cast<uint8_t>(b.gozTepkisi);
+  veri[7] = k.oyku;
+  veri[8] = static_cast<uint8_t>(k.ziyaretRengi);
+  yaz32(veri + 9, k.sonZiyaretMs);
+  veri[13] = parca;
 
   int yer = kBaslikBayt;  // sıradaki baytın yeri
   int adetYeri = 0;       // sürmekte olan parçanın dakika sayısının yeri
@@ -332,14 +306,13 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
   for (int i = 1; i <= 4; ++i) {
     if (veri[i] > 1) return false;  // evet/hayır
   }
-  if (veri[5] > static_cast<int>(Yas::Bebek) || veri[6] > static_cast<int>(Cevap::Hayir) ||
-      veri[7] > static_cast<int>(Avpu::Tepkisiz) || veri[8] > kOykuEnFazla ||
-      veri[9] > static_cast<int>(Renk::Belirsiz) || veri[10] > static_cast<int>(Adim::Hicbiri)) {
+  if (veri[5] > static_cast<int>(Yas::Bebek) || veri[6] > static_cast<int>(GozTepkisi::Yok) ||
+      veri[7] > kOykuEnFazla || veri[8] > static_cast<int>(Renk::Belirsiz)) {
     return false;
   }
 
   // Önce parçalar denetlenir: veri bozuksa k'ye dokunulmaz.
-  const int parca = veri[15];
+  const int parca = veri[13];
   int yer = kBaslikBayt;
   int toplam = 0;
   for (int i = 0; i < parca; ++i) {
@@ -361,12 +334,10 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
   k.nefesYokGoruldu = veri[3] == 1;
   k.maskeYok = veri[4] == 1;
   k.bulgular.yas = static_cast<Yas>(veri[5]);
-  k.bulgular.komutaUyuyor = static_cast<Cevap>(veri[6]);
-  k.bulgular.avpu = static_cast<Avpu>(veri[7]);
-  k.oyku = veri[8];
-  k.ziyaretRengi = static_cast<Renk>(veri[9]);
-  k.ziyaretUyarisi = static_cast<Adim>(veri[10]);
-  k.sonZiyaretMs = oku32(veri + 11) + kaydirMs;
+  k.bulgular.gozTepkisi = static_cast<GozTepkisi>(veri[6]);
+  k.oyku = veri[7];
+  k.ziyaretRengi = static_cast<Renk>(veri[8]);
+  k.sonZiyaretMs = oku32(veri + 9) + kaydirMs;
 
   yer = kBaslikBayt;
   for (int i = 0; i < parca; ++i) {
@@ -497,20 +468,21 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
   // Kullanılan bileklikler ATT sırasıyla: her yeni bileklik, kendinden sonra gelenler bir
   // sağa kaydırılarak yerine konur.
   int sira[kOzetEnFazla];
-  Karar karar[kOzetEnFazla];
+  Renk renk[kOzetEnFazla];
   int n = 0;
-  int kirmizi = 0, sari = 0, yesil = 0, belirsiz = 0;
+  int kirmizi = 0, sari = 0, yesil = 0, mor = 0, belirsiz = 0;
   for (int i = 0; i < adet; ++i) {
     if (!kullanimda(kazazedeler[i], simdiMs)) continue;
-    karar[i] = kazazedeKarari(kazazedeler[i], simdiMs);
-    switch (karar[i].renk) {
+    renk[i] = kazazedeKarari(kazazedeler[i], simdiMs).renk;
+    switch (renk[i]) {
       case Renk::Kirmizi: ++kirmizi; break;
       case Renk::Sari: ++sari; break;
       case Renk::Yesil: ++yesil; break;
+      case Renk::Mor: ++mor; break;
       default: ++belirsiz; break;
     }
     int j = n;
-    while (j > 0 && attOnce(karar[i], i, karar[sira[j - 1]], sira[j - 1])) {
+    while (j > 0 && attOnce(renk[i], i, renk[sira[j - 1]], sira[j - 1])) {
       sira[j] = sira[j - 1];
       --j;
     }
@@ -525,6 +497,7 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
     return y.sonuc();
   }
   y.ekle("%d kazazede: %d kırmızı, %d sarı, %d yeşil", n, kirmizi, sari, yesil);
+  if (mor > 0) y.ekle(", %d mor", mor);
   if (belirsiz > 0) y.ekle(", %d belirsiz", belirsiz);
   y.ekle("\n");
 
@@ -532,19 +505,18 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
     const int i = sira[s];
     const Kazazede& k = kazazedeler[i];
     const Bulgular& b = k.bulgular;
-    char nefes[8], nabiz[8], spo2[8];
+    char nefes[16], nabiz[16], spo2[16];  // her sayı sığsın
     hizYaz(nefes, sizeof nefes, b.nefesAliyor, b.solunumHizi, false);
     hizYaz(nabiz, sizeof nabiz, b.nabizVar, b.nabizHizi, false);
     spo2Yaz(spo2, sizeof spo2, k.bileklik.spo2(simdiMs));
     y.ekle("H%02d", i + 1);
     if (b.yas != Yas::Yetiskin) y.ekle(" %s", yasAdi(b.yas));
-    y.ekle(" %s", renkAdi(karar[i].renk));
-    if (karar[i].kritikUyari != Adim::Hicbiri) y.ekle("!");
+    y.ekle(" %s", renkAdi(renk[i]));
     if (k.nefesYokGoruldu) y.ekle("*");
-    y.ekle(" N %s Nb %s %%%s B %s\n", nefes, nabiz, spo2, kisaBilinc(b));
+    y.ekle(" N %s Nb %s %%%s G %s\n", nefes, nabiz, spo2, gozAdi(b.gozTepkisi));
   }
-  y.ekle("N nefes/dk, Nb nabız/dk, %% SpO2, B bilinç (komutaya uyar/uymaz; çocuk, bebek: AVPU)\n");
-  y.ekle("! kritik değer, * nefesi durmuştu, ? bilinmiyor\n");
+  y.ekle("N nefes/dk, Nb nabız/dk, %% SpO2, G göz tepkisi\n");
+  y.ekle("* nefesi durmuştu, ? bilinmiyor\n");
   return y.sonuc();
 }
 
@@ -564,7 +536,7 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
   switch (karar.renk) {
     case Renk::Kirmizi:
       if (karar.adim != Adim::Solunum) {
-        y.ekle("KIRMIZI · üç değer kritik\n");
+        y.ekle("KIRMIZI · kritik: %s\n", adimAdi(karar.adim));
       } else if (b.nefesAliyor == Cevap::Hayir) {
         y.ekle("KIRMIZI · nefes yok\n");
       } else {
@@ -573,16 +545,20 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
       break;
     case Renk::Sari: y.ekle("SARI · normal dışı: %s\n", adimAdi(karar.adim)); break;
     case Renk::Yesil: y.ekle("YEŞİL\n"); break;
+    case Renk::Mor: y.ekle("MOR · yaşam belirtisi alınamadı\n"); break;
     default: y.ekle("BELİRSİZ · eksik: %s\n", adimAdi(karar.adim)); break;
   }
-  if (karar.kritikUyari != Adim::Hicbiri) y.ekle("! Kritik değer: %s\n", adimAdi(karar.kritikUyari));
 
-  char nefes[12], nabiz[12], spo2[8];
+  char nefes[16], nabiz[16], spo2[16];  // her sayı sığsın
   hizYaz(nefes, sizeof nefes, b.nefesAliyor, b.solunumHizi, true);
   hizYaz(nabiz, sizeof nabiz, b.nabizVar, b.nabizHizi, true);
   spo2Yaz(spo2, sizeof spo2, k.bileklik.spo2(simdiMs));
   y.ekle("Nefes %s · Nabız %s · SpO2 %%%s\n", nefes, nabiz, spo2);
-  y.ekle("Bilinç: %s\n", uzunBilinc(b));
+  if (b.gozTepkisi == GozTepkisi::Bilinmiyor) {
+    y.ekle("Göz tepkisi: ölçülmedi\n");
+  } else {
+    y.ekle("Göz tepkisi: %s\n", gozAdi(b.gozTepkisi));
+  }
   if (k.olculdu) {
     int32_t gecen = farkMs(simdiMs, k.sonZiyaretMs);
     if (gecen < 0) gecen = 0;
@@ -593,7 +569,7 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
 
   const Gecmis& g = k.gecmis;
   if (k.maskeYok) {
-    y.ekle("Göz: maske yok\n");
+    y.ekle("Göz hareketi: maske yok\n");
   } else {
     int olcum = 0;
     int hareket = 0;
@@ -604,9 +580,10 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
       hareket += g.kayit(i).gozHareket;
     }
     if (olcum > 0) {
-      y.ekle("Göz (son %d dk): %d ölçüm, hareket görülen %d\n", kGozDakika, olcum, hareket);
+      y.ekle("Göz hareketi (son %d dk): %d ölçüm, hareket görülen %d\n", kGozDakika, olcum,
+             hareket);
     } else {
-      y.ekle("Göz: ölçüm yok\n");
+      y.ekle("Göz hareketi: ölçüm yok\n");
     }
   }
   const int sicaklik = k.maske.sicaklik(simdiMs);
@@ -658,6 +635,8 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
       const DakikaKaydi& d = g.kayit(bas + i);
       nefes[i] = d.nefes;
       nabiz[i] = d.nabiz;
+      // Bileklik o dakika nabız bulamadı: ölçüm var, nabız 0 (nefeste olduğu gibi).
+      if (d.nabizYok && d.nabiz < 0) nabiz[i] = 0;
       spo2[i] = d.spo2;
     }
     y.ekle("Son %d dk, soldan sağa (· ölçüm yok):\n", n);
@@ -666,7 +645,7 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
     grafik(y, "SpO2", spo2, n);
     y.ekle("Renk ");
     for (int i = bas; i < g.adet(); ++i) y.ekle("%c", renkHarfi(g.kayit(i).renk));
-    y.ekle(" (K kırmızı, S sarı, Y yeşil, ? belirsiz)\n");
+    y.ekle(" (K kırmızı, S sarı, Y yeşil, M mor, ? belirsiz)\n");
   }
   y.ekle("Kayıt: %d dk\n", g.adet());
   return y.sonuc();

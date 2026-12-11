@@ -20,18 +20,18 @@ const char* renkYazisi(Renk r) {
     case Renk::Kirmizi: return "KIRMIZI";
     case Renk::Sari: return "SARI";
     case Renk::Yesil: return "YEŞİL";
+    case Renk::Mor: return "MOR";
     default: return "BELİRSİZ";
   }
 }
 
 const char* sebepYazisi(Sebep s) {
   switch (s) {
-    case Sebep::Kotulesti: return "Durumu kötüleşti";
-    case Sebep::KritikDeger: return "Kritik değer var";
+    case Sebep::Kotulesti: return "Rengi değişti";
     case Sebep::IlkBakis: return "İlk bakış yapılmadı";
     case Sebep::YeniKazazede: return "Boş bilekliği tak, düğmesine bas";
     case Sebep::Sensor: return "Sensörü yerine tak";
-    default: return "Bilincini yeniden sor";
+    default: return "Göz tepkisini yeniden ölç";
   }
 }
 
@@ -251,12 +251,6 @@ int KolUnitesi::dugmeBas(int i, uint32_t simdiMs, uint8_t m[]) {
     case Is::Bebek:
       n = girisGonder(Giris::Tur, Yas::Bebek, m);
       break;
-    case Is::Evet:
-      n = girisGonder(Giris::Evet, Yas::Yetiskin, m);
-      break;
-    case Is::Hayir:
-      n = girisGonder(Giris::Hayir, Yas::Yetiskin, m);
-      break;
     case Is::MaskeYok:
       n = girisGonder(Giris::MaskeYok, Yas::Yetiskin, m);
       break;
@@ -399,7 +393,7 @@ void KolUnitesi::bekleSayfasi() {
   if (e_.kalanSn >= 0) {
     int dakika = (e_.kalanSn + 59) / 60;  // yukarı yuvarlanır
     if (dakika < 1) dakika = 1;
-    std::snprintf(g_.satir1, kSatirBoyu, "Sıradaki bilinç sorusu %d dk sonra", dakika);
+    std::snprintf(g_.satir1, kSatirBoyu, "Sıradaki göz ölçümü %d dk sonra", dakika);
   } else {
     satirYaz(g_.satir1, "Gidilecek kazazede yok");
   }
@@ -435,28 +429,9 @@ void KolUnitesi::soruSayfasi() {
       satirYaz(g_.satir1, "Bilekliği ve solunum sensörünü tak");
       satirYaz(g_.satir2, "Ölçüm başlayınca ekran kendiliğinden geçer");
       break;
-    case Ekran::Komuta:
-      satirYaz(g_.satir1, "Basit bir komutu yapıyor mu?");
-      satirYaz(g_.satir2, "Ör. \"Elimi sık\" de");
-      dugmeEkle(Is::Evet, "Evet");
-      dugmeEkle(Is::Hayir, "Hayır");
-      break;
-    case Ekran::AvpuGoz:
-      satirYaz(g_.satir1, "Gözleri açık, etrafına bakıyor mu?");
-      dugmeEkle(Is::Evet, "Evet");
-      dugmeEkle(Is::Hayir, "Hayır");
-      break;
-    case Ekran::AvpuSes:
-      satirYaz(g_.satir1, "Seslenince tepki veriyor mu?");
-      satirYaz(g_.satir2, "Göz açıyor, ses çıkarıyor ya da kıpırdıyor mu?");
-      dugmeEkle(Is::Evet, "Evet");
-      dugmeEkle(Is::Hayir, "Hayır");
-      break;
-    case Ekran::AvpuAgri:
-      satirYaz(g_.satir1, "Acıtınca uygun tepki veriyor mu?");
-      satirYaz(g_.satir2, "Acıyan yeri itiyor ya da çekiyor mu?");
-      dugmeEkle(Is::Evet, "Evet");
-      dugmeEkle(Is::Hayir, "Hayır");
+    case Ekran::GozOlc:
+      satirYaz(g_.satir1, "Göz tepkisini ölç");
+      satirYaz(g_.satir2, "Modülü göze tut, sonuç gelince geçer");
       break;
     case Ekran::MaskeTak:
       satirYaz(g_.satir1, "Göz maskesini tak");

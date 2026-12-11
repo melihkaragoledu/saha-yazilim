@@ -2,9 +2,9 @@
 //
 // Telsizden gelen mesajları kazazedelerin kaydına işler, personelin ziyaretini yürütür,
 // kol ünitesine ve bilekliklere gidecek mesajları hazırlar. Donanımdan bağımsızdır:
-// gelen her mesaj mesajAl() ile verilir, saniyede bir saniye() çağrılır; mesajları
-// telsizle göndermek donanım gelince yazılacak (10. adım). Bilgisayarda test edilir;
-// simülatör de bütün mesajları bunun üzerinden gönderir.
+// gelen her mesaj mesajAl() ile verilir, saniyede bir saniye() çağrılır; mesajları Wi-Fi ile
+// göndermek merkezin programında (donanim/merkez). Bilgisayarda test edilir; simülatör de
+// bütün mesajları bunun üzerinden gönderir.
 //
 // Kurallar:
 //   - Bozuk mesaj, başka kitin mesajı ya da kitte olmayan kazazedenin mesajı yok sayılır.
@@ -14,8 +14,12 @@
 //     Aynı kazazedenin ziyareti sürüyorsa düğme yok sayılır (iki kez gelen mesaj).
 //   - Personelin girişi yalnız sürmekte olan ziyarete ve o ziyaretin şu anki ekranına
 //     uyuyorsa işlenir.
+//   - Göz modülünün sonucu sürmekte olan ziyaretin kazazedesine yazılır; ziyaret yoksa
+//     yok sayılır (modül kimin gözünü ölçtüğünü bilmez).
 //   - Sıradaki kazazede, sürmekte olan ziyaretin kazazedesi dışında sıradaki ilk
 //     kazazededir (sira.h). Onun bilekliği yanıp söner; personel kazazedeyi kolay bulur.
+//   - Kullanımdaki her bilekliğe saniyede bir durumu gider: renk, değerler, ziyaret sürüyor
+//     mu. Bileklik bunları ekranında ve ışığında gösterir.
 //   - QR metni kol ünitesi istediği an, o anki değerlerle hazırlanır. Kol ünitesi dakikada
 //     bir isterse QR dakikada bir yenilenir (danışman: dinamik QR).
 //   - Test modu (mankende deney): kol ünitesi bir kazazedeyi isteyince çanta onun anlık
@@ -46,6 +50,8 @@ class Canta {
   int qrParcaAdedi() const;                                     // son istenen QR metni
   int qrParcaMesajiHazirla(int parca, uint8_t m[]) const;
   int degerMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const;    // test modunda kol ünitesine
+  // Bu kazazedenin bilekliğine, saniyede bir. Bileklik kullanımda değilse 0.
+  int durumMesajiHazirla(int kazazede, uint32_t simdiMs, uint8_t m[]) const;
 
   // Kalıcı bellek (kayit.h): çanta açılınca, ilk mesajdan önce bir kez yukle(), sonra
   // dakikada bir kaydet(). Döner: başarılı mı. Sürmekte olan ziyaret, test modu, QR ve
@@ -58,6 +64,8 @@ class Canta {
   }
 
   EkranBilgisi ekranBilgisi(uint32_t simdiMs) const;
+  // Bir kazazedenin anlık değerleri: bilekliğe ve merkezin ekranına aynı değerler gider.
+  Degerler degerler(int kazazede, uint32_t simdiMs) const;
   const Kazazede* kit() const { return kit_; }
   int kitNo() const { return kitNo_; }
 
@@ -67,6 +75,7 @@ class Canta {
   bool sensorOkumasi(MesajTuru tur, int kazazede, const uint8_t m[], uint32_t simdiMs);
   bool dugme(int kazazede, uint32_t simdiMs);
   bool giris(int kazazede, const uint8_t m[], uint32_t simdiMs);
+  bool goz(const uint8_t m[], uint32_t simdiMs);
   bool oyku(int kazazede, const uint8_t m[]);
   void qrHazirla(int kazazede, uint32_t simdiMs);
 

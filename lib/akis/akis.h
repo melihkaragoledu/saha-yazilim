@@ -1,36 +1,35 @@
 // Ölçüm akışı: personelin bir kazazedeye yaptığı ziyaret, adım adım.
 //
-// Kol ünitesi ekranı her adımda tek bir soru gösterir; personel tek dokunuşla
+// Kol ünitesi ekranı her adımda tek bir iş gösterir; personel tek dokunuşla
 // cevaplar. Bu dosya hangi ekranın gösterileceğine karar verir ve sonuçları
-// kazazedenin kaydına yazar. Ekran çizmez, sensör okumaz: cevapları ve kazazedenin
-// sensörlerini alır. Bu yüzden bilgisayarda test edilir.
+// kazazedenin kaydına yazar. Ekran çizmez, sensör okumaz: personelin girişlerini, göz
+// modülünün sonucunu ve kazazedenin sensörlerini alır. Bu yüzden bilgisayarda test edilir.
 //
-// Her kazazedenin kendi bilekliği ve solunum sensörü var (danışman kararı, 6 Aralık
-// 2026). İkisi ilk ziyarette takılır ve ATT gelene kadar sürekli ölçer. Ziyarette
-// personel yalnız sensörle ölçülemeyeni girer: yaş grubu ve bilinç. Göz maskesi de
-// takılır; göz hareketi ve sıcaklık rengi etkilemez, kayda girer (maske.h).
+// Her kazazedenin kendi bilekliği ve solunum sensörü var. İkisi ilk ziyarette takılır ve
+// ATT gelene kadar sürekli ölçer. Göz tepkisini ise sürekli ölçen bir sensör yok: personel
+// elindeki göz modülünü kazazedenin gözüne tutar, modül sonucu gönderir (donanım listesi,
+// 10 Aralık 2026). Bu yüzden göz her ziyarette yeniden ölçülür. Göz maskesi de takılır;
+// göz hareketi ve sıcaklık rengi etkilemez, kayda girer (maske.h).
 //
 // Bir ziyaretin ekranları, sırasıyla:
 //   1. Tür: yetişkin / çocuk / bebek. Sadece ilk ziyarette sorulur.
 //   2. Sensörleri tak: bileklik ve solunum sensörü. İkisinden de okuma gelince ekran
 //      kendiliğinden geçer; sensörler zaten okuma gönderiyorsa hiç gösterilmez.
-//   3. Bilinç soruları: komuta uyuyor mu (yetişkin) ya da AVPU (çocuk ve bebek;
-//      göz → ses → ağrı, her biri evet/hayır).
-//   4. Maskeyi tak: göz maskesi. Gözleri kapattığı için bilinç sorularından sonra
-//      takılır. Maskeden okuma gelince ekran kendiliğinden geçer. Personel "maske yok"
-//      derse bu kazazedeye bir daha sorulmaz. Maske zaten takılıysa gösterilmez.
-//   5. Ölçülüyor: sorular bitti, renk için sensör değeri bekleniyor.
+//   3. Göz tepkisini ölç: göz modülünden sonuç gelince ekran kendiliğinden geçer.
+//   4. Maskeyi tak: göz maskesi. Gözleri kapattığı için göz ölçümünden sonra takılır.
+//      Maskeden okuma gelince ekran kendiliğinden geçer. Personel "maske yok" derse bu
+//      kazazedeye bir daha sorulmaz. Maske zaten takılıysa gösterilmez.
+//   5. Ölçülüyor: renk için sensör değeri bekleniyor.
 //   6. Bitti: sonuç kazazedenin kaydına yazıldı.
 //
-// Sorular cevaplanınca renk belli ise ziyaret biter. Sensörler sürekli ölçtüğü için
-// tekrar ziyarette de yeni bir sayım beklenmez. Örnek: nefes alıyor, nabzı anormal,
-// bilinci açık: sarı. İlk ziyarette sensör "nefes yok" derse ziyaret soruları
-// beklemeden biter (kırmızı; START: "etiketle ve geç"). Tekrar ziyarette kırmızı
-// kazazedeye de bilinç soruları sorulur; cevaplar ATT için kayda girer.
+// Göz ölçülünce renk belli ise ziyaret biter. Sensörler sürekli ölçtüğü için tekrar
+// ziyarette de yeni bir sayım beklenmez. İlk ziyarette renk kırmızı çıkarsa (ör. sensör
+// "nefes yok" dedi) ziyaret göz ölçümünü beklemeden biter (START: "etiketle ve geç").
+// Tekrar ziyarette kırmızı kazazedenin de gözü ölçülür; mor ancak böyle verilebilir.
 //
-// Ziyaret sürerken renk yalnız sensörlerin o anki değerleriyle ve bu ziyaretin
-// cevaplarıyla verilir, önceki ziyaretin değerleriyle verilmez. Sensör o an emin
-// değilse ya da yerinde değilse ziyaret bekler.
+// Ziyaret sürerken renk yalnız sensörlerin o anki değerleriyle ve bu ziyaretteki göz
+// ölçümüyle verilir, önceki ziyaretin değerleriyle verilmez. Sensör o an emin değilse ya
+// da yerinde değilse ziyaret bekler.
 //
 // Personel "atla" derse ziyaret o an biter; o ana kadar bilinenler kayda yazılır.
 
@@ -101,10 +100,9 @@ struct DakikaToplami {
 
 // Renk titremesi önlemi. Değer normal sınıra çok yakınsa sensörün küçük oynaması rengi
 // saniyeler içinde gidip getirir (simülatörde nabzı tam 100 olan kazazedede 30 dakikada 124
-// değişim). Ziyaretten sonra sensörlerle değişen renk ve kritik değer uyarısı ancak
-// kRenkBeklemeMs boyunca farklı kalırsa kabul edilir. "Nefes yok" ve "nabız yok"
-// beklemez. Personelin ziyarette girdiği bilinç cevabı da beklemez. Süre proje kararı;
-// danışman değiştirebilir.
+// değişim). Ziyaretten sonra sensörlerle değişen renk ancak kRenkBeklemeMs boyunca farklı
+// kalırsa kabul edilir. "Nefes yok" ve "nabız yok" beklemez. Ziyarette ölçülen göz tepkisi
+// de beklemez. Süre proje kararı; danışman değiştirebilir.
 constexpr int32_t kRenkBeklemeMs = 30000;
 
 // kazazedeGuncelle doldurur; kazazedeKarari kullanır.
@@ -118,14 +116,13 @@ struct RenkFiltresi {
 // Bir kazazedenin çanta ünitesindeki kaydı ve sensörleri.
 struct Kazazede {
   bool turSecildi = false;  // yaş grubu (bulgular.yas) seçildi mi?
-  // Bilinen son bulgular: bilinç son ziyaretten, nabız ve solunum sensörlerden.
+  // Bilinen son bulgular: göz tepkisi son ziyaretten, nabız ve solunum sensörlerden.
   Bulgular bulgular;
   bool nefesYokGoruldu = false;  // bir kez "nefes yok" görüldü: kırmızı kalır
   bool olculdu = false;          // en az bir ziyaret bitti
   uint32_t sonZiyaretMs = 0;     // son ziyaretin bittiği zaman
-  // Son ziyaret bittiğindeki renk ve kritik değer uyarısı: sıra, kötüleşmeyi buna göre anlar.
+  // Son ziyaret bittiğindeki renk: sıra, kötüleşmeyi buna göre anlar.
   Renk ziyaretRengi = Renk::Belirsiz;
-  Adim ziyaretUyarisi = Adim::Hicbiri;
   Bileklik bileklik;             // nabız ve oksijen
   Kanul solunum;                 // solunum sensörü
   Maske maske;                   // göz maskesi: göz hareketi ve sıcaklık
@@ -179,12 +176,9 @@ Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs);
 enum class Ekran {
   Tur,        // yetişkin / çocuk / bebek
   SensorTak,  // bilekliği ve solunum sensörünü tak
-  Komuta,     // komuta uyuyor mu? (yetişkin)
-  AvpuGoz,    // gözleri açık, uyanık mı? (çocuk, bebek)
-  AvpuSes,    // sese tepki veriyor mu?
-  AvpuAgri,   // ağrıya uygun tepki veriyor mu? (ör. eli itiyor)
-  MaskeTak,   // göz maskesini tak (bilinç sorularından sonra)
-  Olcuyor,    // soru kalmadı; sensör değeri bekleniyor
+  GozOlc,     // göz tepkisini göz modülüyle ölç
+  MaskeTak,   // göz maskesini tak (göz ölçümünden sonra)
+  Olcuyor,    // sensör değeri bekleniyor
   Bitti
 };
 
@@ -194,10 +188,13 @@ class Ziyaret {
   Ziyaret(Kazazede& k, uint32_t simdiMs);
 
   // Personelin girişleri. Gösterilen ekrana uymayan giriş yok sayılır.
-  void tur(Yas y, uint32_t simdiMs);        // Tur ekranında
-  void cevap(bool evet, uint32_t simdiMs);  // evet/hayır soran ekranlarda
-  void maskeYok(uint32_t simdiMs);          // MaskeTak ekranında: bu kazazedeye maske yok
-  void atla(uint32_t simdiMs);              // her ekranda: ziyareti bitir
+  void tur(Yas y, uint32_t simdiMs);  // Tur ekranında
+  void maskeYok(uint32_t simdiMs);    // MaskeTak ekranında: bu kazazedeye maske yok
+  void atla(uint32_t simdiMs);        // her ekranda: ziyareti bitir
+
+  // Göz modülünün sonucu. Ziyaret sürerken her ekranda alınır: personel gözü sensörleri
+  // takmadan önce de ölçebilir. Bilinmiyor (modül ölçemedi) yok sayılır.
+  void goz(GozTepkisi g, uint32_t simdiMs);
 
   // Sensörlerden gelen yeni okumalar için düzenli çağrılır (ör. saniyede bir).
   void guncelle(uint32_t simdiMs);
@@ -217,8 +214,7 @@ class Ziyaret {
   Kazazede& k_;
   bool ilk_;
   bool turSecildi_;
-  Bulgular yeni_;  // bu ziyarette personelin girdikleri: yaş grubu ve bilinç
+  Bulgular yeni_;  // bu ziyarette girilenler: yaş grubu ve göz tepkisi
   bool maskeYok_ = false;  // bu ziyarette "maske yok" dendi
   Ekran ekran_ = Ekran::Tur;
-  Ekran avpuAdim_ = Ekran::AvpuGoz;  // AVPU zincirinde sıradaki soru
 };

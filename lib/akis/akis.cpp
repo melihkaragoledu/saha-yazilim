@@ -36,19 +36,15 @@ int ortalama(long toplam, int adet) { return static_cast<int>((toplam + adet / 2
 Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs) {
   Bulgular b = k.bulgular;
   sensorleriOku(k, simdiMs, b);
-  if (k.nefesYokGoruldu) b.nefesAliyor = Cevap::Hayir;
+  b.nefesDurdu = k.nefesYokGoruldu;
   return b;
 }
 
-// Nefes yok ya da nabız yok: bunlar renk titremesi önleminde beklemez.
+// Nefes yok, nefesi durmuştu ya da nabız yok: bunlar renk titremesi önleminde beklemez.
 bool acilMi(const Bulgular& b) {
-  return b.nefesAliyor == Cevap::Hayir || b.nabizVar == Cevap::Hayir;
+  return b.nefesAliyor == Cevap::Hayir || b.nefesDurdu || b.nabizVar == Cevap::Hayir;
 }
 
-// Sıra ve kayıt için önemli olan: renk ve kritik değer uyarısı.
-bool ayniKarar(const Karar& a, const Karar& b) {
-  return a.renk == b.renk && a.kritikUyari == b.kritikUyari;
-}
 
 void renkFiltrele(Kazazede& k, uint32_t simdiMs) {
   RenkFiltresi& f = k.renkFiltresi;
@@ -58,7 +54,7 @@ void renkFiltrele(Kazazede& k, uint32_t simdiMs) {
   }
   const Bulgular b = anlikBulgular(k, simdiMs);
   const Karar ham = triyaj(b);
-  if (!f.var || acilMi(b) || ayniKarar(ham, f.kabul)) {
+  if (!f.var || acilMi(b) || ham.renk == f.kabul.renk) {
     f.var = true;
     f.kabul = ham;
     f.farkli = false;
@@ -205,13 +201,13 @@ Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs) {
   const Bulgular b = anlikBulgular(k, simdiMs);
   const Karar ham = triyaj(b);
   const RenkFiltresi& f = k.renkFiltresi;
-  if (!f.var || acilMi(b) || ayniKarar(ham, f.kabul)) return ham;
+  if (!f.var || acilMi(b) || ham.renk == f.kabul.renk) return ham;
   return f.kabul;
 }
 
 Ziyaret::Ziyaret(Kazazede& k, uint32_t simdiMs)
     : k_(k), ilk_(!k.olculdu), turSecildi_(k.turSecildi) {
-  // Bilinç her ziyarette yeniden sorulur (yeni_'de bilinmiyor). Yaş grubu sorulmaz.
+  // Göz her ziyarette yeniden ölçülür (yeni_'de bilinmiyor). Yaş grubu sorulmaz.
   yeni_.yas = k.bulgular.yas;
   ilerle(simdiMs);
 }
@@ -223,46 +219,15 @@ void Ziyaret::tur(Yas y, uint32_t simdiMs) {
   ilerle(simdiMs);
 }
 
-void Ziyaret::cevap(bool evet, uint32_t simdiMs) {
-  switch (ekran_) {
-    case Ekran::Komuta:
-      if (evet) {
-        yeni_.komutaUyuyor = Cevap::Evet;
-      } else {
-        yeni_.komutaUyuyor = Cevap::Hayir;
-      }
-      break;
-    case Ekran::AvpuGoz:
-      if (evet) {
-        yeni_.avpu = Avpu::Uyanik;
-      } else {
-        avpuAdim_ = Ekran::AvpuSes;
-      }
-      break;
-    case Ekran::AvpuSes:
-      if (evet) {
-        yeni_.avpu = Avpu::Sese;
-      } else {
-        avpuAdim_ = Ekran::AvpuAgri;
-      }
-      break;
-    case Ekran::AvpuAgri:
-      // "Hayır" uygunsuz tepkiyi de hiç tepki olmamasını da kapsar; ikisi de kritik.
-      if (evet) {
-        yeni_.avpu = Avpu::AgriyaUygun;
-      } else {
-        yeni_.avpu = Avpu::AgriyaUygunsuz;
-      }
-      break;
-    default:
-      return;  // bu ekranda evet/hayır sorusu yok
-  }
-  ilerle(simdiMs);
-}
-
 void Ziyaret::maskeYok(uint32_t simdiMs) {
   if (ekran_ != Ekran::MaskeTak) return;
   maskeYok_ = true;
+  ilerle(simdiMs);
+}
+
+void Ziyaret::goz(GozTepkisi g, uint32_t simdiMs) {
+  if (ekran_ == Ekran::Bitti || g == GozTepkisi::Bilinmiyor) return;
+  yeni_.gozTepkisi = g;
   ilerle(simdiMs);
 }
 
@@ -287,7 +252,7 @@ Bulgular Ziyaret::anlik(uint32_t simdiMs) const {
     b.nefesAliyor = k_.solunum.nefesAliyor();
     b.solunumHizi = k_.solunum.solunumHizi();
   }
-  if (k_.nefesYokGoruldu) b.nefesAliyor = Cevap::Hayir;
+  b.nefesDurdu = k_.nefesYokGoruldu;
   return b;
 }
 
@@ -315,18 +280,12 @@ void Ziyaret::ilerle(uint32_t simdiMs) {
     return;
   }
 
-  // Bilinç soruları.
-  if (yeni_.yas == Yas::Yetiskin) {
-    if (yeni_.komutaUyuyor == Cevap::Bilinmiyor) {
-      ekran_ = Ekran::Komuta;
-      return;
-    }
-  } else if (yeni_.avpu == Avpu::Bilinmiyor) {
-    ekran_ = avpuAdim_;
+  if (yeni_.gozTepkisi == GozTepkisi::Bilinmiyor) {
+    ekran_ = Ekran::GozOlc;
     return;
   }
 
-  // Göz maskesi gözleri kapattığı için bilinç sorularından sonra takılır.
+  // Göz maskesi gözleri kapattığı için göz ölçümünden sonra takılır.
   if (!maskeYok_ && !k_.maskeYok && k_.maske.durum(simdiMs) == SensorDurumu::BagliDegil) {
     ekran_ = Ekran::MaskeTak;
     return;
@@ -347,16 +306,17 @@ void Ziyaret::bitir(uint32_t simdiMs) {
     k_.turSecildi = true;
     b.yas = yeni_.yas;
   }
-  if (yeni_.komutaUyuyor != Cevap::Bilinmiyor) b.komutaUyuyor = yeni_.komutaUyuyor;
-  if (yeni_.avpu != Avpu::Bilinmiyor) b.avpu = yeni_.avpu;
+  if (yeni_.gozTepkisi != GozTepkisi::Bilinmiyor) b.gozTepkisi = yeni_.gozTepkisi;
   if (maskeYok_) k_.maskeYok = true;
 
-  // Personel kazazedeyi bu renkle gördü; sıradaki kötüleşme buna göre. Bilinç cevabı
-  // beklemez: renk titremesi önlemi baştan başlar.
+  // Personel kazazedeyi bu renkle gördü; sıradaki kötüleşme buna göre. Göz ölçümü
+  // beklemez: renk titremesi önlemi bu renkten baştan başlar.
   k_.renkFiltresi.var = false;
   const Karar karar = kazazedeKarari(k_, simdiMs);
   k_.ziyaretRengi = karar.renk;
-  k_.ziyaretUyarisi = karar.kritikUyari;
+  k_.renkFiltresi.var = true;
+  k_.renkFiltresi.kabul = karar;
+  k_.renkFiltresi.farkli = false;
 
   k_.olculdu = true;
   k_.sonZiyaretMs = simdiMs;

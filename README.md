@@ -1,23 +1,37 @@
-# Saha yazılımı
+# TRİYAJ-360 — Saha yazılımı
 
-C++17 ile yazılmış, donanımdan bağımsız bir kütüphane ve onu bilgisayarda çalıştıran bir simülatör.
+C++17 ile yazılmış, donanımdan bağımsız bir kütüphane, onu bilgisayarda çalıştıran bir simülatör ve cihazların (bileklikler, göz modülü, merkez) yazılımı.
 
-Kütüphane (`lib/`) sensörü kendisi okumaz, ekrana çizmez, telsiz kullanmaz. Yalnız karar verir ve ne gösterileceğini söyler. Bu yüzden hem bilgisayarda hem ESP32 kartında derlenecek biçimde yazıldı. Kartta henüz denenmedi.
+Kütüphane (`lib/`) sensörü kendisi okumaz, ekrana çizmez, ağ kullanmaz. Yalnız karar verir ve ne gösterileceğini söyler. Bu yüzden aynı kod bilgisayarda, ESP32 kartlarında ve Raspberry Pi'de derlenir. Cihazların kodu (`donanim/`) kütüphaneyi parçalara bağlar.
+
+## Cihazlar
+
+| Cihaz | Ne yapar |
+| --- | --- |
+| Kazazede bilekliği | Nabzı, oksijeni ve nefesi ölçer; merkezin verdiği rengi gösterir. |
+| Personel bilekliği | Personele sıradaki kazazedeyi ve ziyaretin sorularını gösterir, titreşir, QR gösterir. |
+| Göz modülü | Göz bebeğinin ışığa tepkisini ölçer. |
+| Merkez (Raspberry Pi) | Wi-Fi ağını kurar; rengi hesaplar, sırayı tutar, kaydı yazar; tabloyu, grafikleri ve QR'ı gösterir. |
+
+Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkisi. Bir değer kritikse kırmızı, üçü de normalse yeşil, üçünde de yaşam belirtisi yoksa mor, diğer durumlarda sarı; bir değer eksikse ve kritik değer yoksa belirsiz. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
 
 ## Klasörler
 
 | Klasör | İçindekiler |
 | --- | --- |
-| `lib/triyaj/` | Karar motoru: ölçülen değerlere bakıp sonucu verir. |
-| `lib/akis/` | Ziyaret akışı ve dakika kaydı (`akis`), sıradaki işin seçimi (`sira`). |
-| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bileklik, solunum sensörü, göz maskesi. Emin değilse "bilinmiyor" der. |
+| `lib/triyaj/` | Karar motoru: ölçülen değerlere bakıp rengi verir. |
+| `lib/akis/` | Ziyaret akışı ve dakika kaydı (`akis`), sıradaki kazazedenin seçimi (`sira`). |
+| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bileklik, nefes sensörü, göz maskesi; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`), nefes termistörü (`ntc`), göz bebeği (`gozbebegi`). |
 | `lib/kayit/` | Kalıcı kayıt (bütün kiti tek dosyaya yazma ve geri okuma) ve QR metinleri. |
-| `lib/haber/` | Cihazlar arası mesajlar (`mesaj`) ve merkez ünite (`canta`). |
-| `lib/kol/` | Kol ünitesinin ekran sayfaları, düğmeleri ve QR resmi. Ekranı kendisi çizmez. |
+| `lib/haber/` | Cihazlar arası mesajlar (`mesaj`) ve merkezin mesajları işlemesi (`canta`). |
+| `lib/kol/` | Personel bilekliğinin ekran sayfaları, düğmeleri ve QR resmi. Ekranı kendisi çizmez. |
 | `lib/desen/` | Titreşim ve ışık desenlerinin zamanlaması. |
-| `lib/qr/` | Hazır QR kütüphanesi ([Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library), MIT lisansı). Projede bizim yazmadığımız tek kod. |
+| `lib/qr/` | Hazır QR kütüphanesi ([Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library), MIT lisansı). Projede bizim yazmadığımız tek kütüphane kodu. |
+| `donanim/` | Cihazların yazılımı: bileklikler ve göz modülü (ESP32, PlatformIO), merkez (Raspberry Pi, SDL2). Parçalar, bağlantılar ve kurulum `donanim/README.md` dosyasında. |
 | `sim/` | Simülatör ve ekran önizlemesi. Yalnız bilgisayarda çalışır, karta yüklenmez. |
-| `ornekler/` | Programların ürettiği örnek çıktılar. Tarayıcıda açılır. |
+| `ornekler/` | Programların ürettiği örnek çıktılar: QR sayfası, ekran önizlemesi, cihazların ekran resimleri. |
+
+Kodda eski adlar geçer: merkez `canta` ("çanta ünitesi"), personel bilekliği `kol` ("kol ünitesi").
 
 Her parçanın `.h` dosyası ne yaptığını, `.cpp` dosyası nasıl yaptığını anlatır. Okumaya `.h` dosyalarından başlayın.
 
@@ -44,6 +58,8 @@ Ekran önizlemesi:
 g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp lib/haber/mesaj.cpp sim/onizleme.cpp -o onizleme.exe
 ```
 
+Cihazlar: bileklikler ve göz modülü PlatformIO ile derlenip yüklenir; merkez Raspberry Pi'nin üstünde `donanim/merkez/derle.sh` ile derlenir (`donanim/README.md`, `donanim/merkez/KURULUM.md`).
+
 ## Çalıştırma
 
 ```
@@ -54,11 +70,11 @@ g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/haber -I
 ```
 
 - **simulator:** İlk sözcük senaryo (`deprem`, `okul` ya da `kalabalik`), ikincisi tohum. Aynı tohum hep aynı sonucu verir. Üçüncü sözcük verilirse QR'lar o HTML dosyasına da çizilir.
-- **onizleme:** Kol ünitesinin bütün ekran sayfalarını bir HTML dosyasına çizer. Ekran varsayılan olarak 480 × 320 piksel; başka bir boy için eni ve boyu yazılır.
+- **onizleme:** Personel bilekliğinin bütün ekran sayfalarını bir HTML dosyasına çizer. Ekran varsayılan olarak 480 × 320 piksel; başka bir boy için eni ve boyu yazılır.
 
-`ornekler/` klasöründeki iki dosya bu komutlarla üretildi (`deprem 1` ve varsayılan ekran boyu).
+`ornekler/qr_ornek.html` ve `ornekler/ekran_onizleme.html` bu komutlarla üretildi (`deprem 1` ve varsayılan ekran boyu).
 
 ## Durum
 
-- **Hazır:** Kütüphane, simülatör ve ekran önizlemesi bilgisayarda çalışıyor.
-- **Henüz yok:** ESP32 ana programları (telsizle gönderme, ekrana çizme, dakikada bir kalıcı belleğe yazma) ve sensör, ekran, titreşim motoru sürücüleri. Donanım seçilince yazılacak.
+- **Hazır:** Kütüphane, simülatör ve ekran önizlemesi bilgisayarda çalışıyor. Cihazların yazılımı yazıldı: bileklikler ve göz modülü ESP32 için derlendi, merkez Linux'ta derlendi; hepsi bilgisayarda sahte parçalarla denendi.
+- **Henüz yok:** Gerçek cihazlarda deneme. Sensörlerin sınırları gerçek sinyalle ayarlanacak.

@@ -60,32 +60,32 @@ constexpr int kSigmayanEnFazla = 200;
 Sigmayan sigmayanlar[kSigmayanEnFazla];
 int sigmayanSayisi = 0;
 
-// Örnek QR metinleri (README'deki örnekler). Gerçek QR'lar: ornekler/qr_ornek.html.
+// Örnek QR metinleri (elle yazıldı). Gerçek QR'lar: ornekler/qr_ornek.html.
 const char* kOrnekOzet =
     "TRİYAJ · KİT 007 · ATT sırası\n"
-    "5 kazazede: 1 kırmızı, 2 sarı, 1 yeşil, 1 belirsiz\n"
-    "H04 KIRMIZI* N yok Nb ? %? B ?\n"
-    "H06 BELİRSİZ N ? Nb ? %? B ?\n"
-    "H02 SARI! N 32 Nb 124 %91 B uyar\n"
-    "H05 çocuk SARI N 30 Nb 150 %95 B V\n"
-    "H01 YEŞİL N 16 Nb 88 %98 B uyar\n"
-    "N nefes/dk, Nb nabız/dk, % SpO2, B bilinç (komutaya uyar/uymaz; çocuk, bebek: AVPU)\n"
-    "! kritik değer, * nefesi durmuştu, ? bilinmiyor\n";
+    "6 kazazede: 2 kırmızı, 1 sarı, 1 yeşil, 1 mor, 1 belirsiz\n"
+    "H02 KIRMIZI N 32 Nb 124 %91 G normal\n"
+    "H04 KIRMIZI* N yok Nb ? %? G ?\n"
+    "H06 BELİRSİZ N ? Nb ? %? G ?\n"
+    "H05 çocuk SARI N 30 Nb 150 %95 G gecikmeli\n"
+    "H01 YEŞİL N 16 Nb 88 %98 G normal\n"
+    "H03 MOR* N yok Nb yok %? G yok\n"
+    "N nefes/dk, Nb nabız/dk, % SpO2, G göz tepkisi\n"
+    "* nefesi durmuştu, ? bilinmiyor\n";
 const char* kOrnekKazazede =
     "TRİYAJ · 007-H01 · yetişkin\n"
-    "SARI · normal dışı: nefes hızı\n"
-    "! Kritik değer: nefes hızı\n"
+    "KIRMIZI · kritik: nefes hızı\n"
     "Nefes 32/dk · Nabız 124/dk · SpO2 %91\n"
-    "Bilinç: komutaya uyuyor\n"
+    "Göz tepkisi: normal\n"
     "Son ziyaret 4 dk önce\n"
-    "Göz (son 10 dk): 30 ölçüm, hareket görülen 4\n"
+    "Göz hareketi (son 10 dk): 30 ölçüm, hareket görülen 4\n"
     "Maske sıcaklığı 34,1 °C (deri)\n"
     "Öykü: enkaz altında kalma\n"
     "Son 30 dk, soldan sağa (· ölçüm yok):\n"
     "Nefes ▁▁▁▁▂▂▂▂▃▃▃▃▄▄▄▄·▅▅▅▆▆▆▆▇▇▇▇██ 18-32\n"
     "Nabız ▁▁▁▁▁▂▂▂▂▃▃▃▃▄▄▄▄▅▅▅▅▆▆▆▆▇▇▇▇█ 94-123\n"
     "SpO2 █▆▆▆▆▆▅▅▅▅▅▄▄▄▄▄▃▃▃▃▃▂▂▂▂▂▁▁▁▁ 91-97\n"
-    "Renk YYYYYYSSSSSSSSSSSSSSSSSSSSSSSS (K kırmızı, S sarı, Y yeşil, ? belirsiz)\n"
+    "Renk YYYYYYSSSSSSSSSSSSSSSSSSSSKKKK (K kırmızı, S sarı, Y yeşil, M mor, ? belirsiz)\n"
     "Kayıt: 34 dk\n";
 
 // --- Kol ünitesine gelen mesajlar ve personelin düğmeleri ---
@@ -166,6 +166,7 @@ const char* zeminRengi(Renk r) {
     case Renk::Kirmizi: return "#c62828";
     case Renk::Sari: return "#f9a825";
     case Renk::Yesil: return "#2e7d32";
+    case Renk::Mor: return "#6a1b9a";
     default: return "#616161";  // gri: renk belli değil
   }
 }
@@ -353,7 +354,7 @@ void sayfaBasi() {
                "satıra %d, düğmeye %d harf sığar.</li>\n"
                "<li>QR sayfasında QR solda, ekranın boyu kadar; başlık, yazılar ve düğmeler "
                "sağdaki sütunda (başlık 2 kat).</li>\n"
-               "<li>Zemin kazazedenin rengi; renk belli değilse gri. QR'lar README'deki örnek "
+               "<li>Zemin kazazedenin rengi; renk belli değilse gri. QR'lar elle yazılmış örnek "
                "metinlerden; gerçek QR'lar ornekler/qr_ornek.html dosyasında.</li>\n</ul>\n"
                "<p>Sığmayan yazı kesik çizildi ve kesikli çerçeveyle işaretlendi; liste "
                "sayfanın sonunda.</p>\n",
@@ -401,35 +402,34 @@ void sayfalar() {
   ekranCiz("Git: yeni kazazede", "Personel boş bir bilekliği yeni kazazedeye takar, "
                                  "düğmesine basar; ziyaret başlar.");
 
-  // H-01'in ilk ziyareti (yetişkin). Personel cevabına basınca çanta sıradaki soruyu
-  // gönderir; soru personel cevaplamadan değişirse kol ünitesi titreşir.
+  // H-01'in ilk ziyareti (yetişkin). Personel düğmeye basınca çanta sıradaki ekranı
+  // gönderir; ekran personel basmadan (sensörle) değişirse kol ünitesi titreşir.
   e.siraVar = false;
   e.ziyaretKazazede = 0;
   e.kullanilan = 1;
   e.ekran = Ekran::Tur;
   ekranGonder(e);
-  ekranCiz("Soru: yaş grubu", "Ziyaretin ilk sorusu.");
+  ekranCiz("Ziyaret: yaş grubu", "Ziyaretin ilk ve tek sorusu.");
   bas("Yetişkin");
   e.ekran = Ekran::SensorTak;
   ekranGonder(e);
-  ekranCiz("Soru: sensörleri tak", "İki sensörden de okuma gelince ekran kendiliğinden geçer.");
-  e.ekran = Ekran::Komuta;
+  ekranCiz("Ziyaret: sensörleri tak", "İki sensörden de okuma gelince ekran kendiliğinden geçer.");
+  e.ekran = Ekran::GozOlc;
   ekranGonder(e);
-  ekranCiz("Soru: bilinç (yetişkin)", "Sensörler okumaya başladı, soru kendiliğinden geçti. "
-                                      "Yetişkinde tek soru: komuta uyuyor mu?");
-  bas("Evet");
+  ekranCiz("Ziyaret: göz tepkisi", "Sensörler okumaya başladı, ekran kendiliğinden geçti. Personel "
+                                "göz modülünü göze tutar; sonuç gelince ekran geçer.");
   e.ekran = Ekran::MaskeTak;
   e.karar.renk = Renk::Sari;
   ekranGonder(e);
-  ekranCiz("Soru: göz maskesi", "Bilinç sorularından sonra. Renk belli oldu: zemin sarı.");
+  ekranCiz("Ziyaret: göz maskesi", "Göz ölçümünden sonra. Renk belli oldu: zemin sarı.");
   e.ekran = Ekran::Olcuyor;
   ekranGonder(e);
-  ekranCiz("Soru: ölçülüyor", "Maskeden okuma geldi, soru kendiliğinden geçti. Soru kalmadı; "
-                              "sensörden değer bekleniyor.");
+  ekranCiz("Ziyaret: ölçülüyor", "Maskeden okuma geldi, ekran kendiliğinden geçti. Personelin "
+                                 "yapacağı iş kalmadı; sensörden değer bekleniyor.");
 
   // Menü ve öykü, ziyaret sürerken.
   bas("Menü");
-  ekranCiz("Menü (ziyarette)", "Ziyaretin her sorusunda açılabilir.");
+  ekranCiz("Menü (ziyarette)", "Ziyaretin her ekranında açılabilir.");
   bas("Öykü");
   bas("İşaretle");
   ekranCiz("Öykü", "Kazazedenin başına gelen; ATT için QR'a girer. \"Sonraki\" ile beş "
@@ -455,35 +455,20 @@ void sayfalar() {
   ekranCiz("Git: kötüleşen kazazede", "Personel \"Git\" dedi. H-08'in bilekliği yanıp söner.");
 
   // Gidilecek kazazedenin öteki sebepleri.
-  e.sebep = Sebep::KritikDeger;
   e.siraKazazede = 9;
-  e.siraRenk = Renk::Sari;
+  e.siraRenk = Renk::Mor;
   ekranGonder(e);
-  ekranCiz("Git: kritik değer", "Sarı ama bir değeri kritik.");
+  ekranCiz("Git: mor", "Son ziyarette göz tepkisi yok ölçülmüştü; şimdi nefes ve nabız da yok: "
+                       "renk mor oldu.");
   e.sebep = Sebep::IlkBakis;
   e.siraKazazede = 1;
   e.siraRenk = Renk::Belirsiz;
   ekranGonder(e);
   ekranCiz("Git: ilk bakış", "Bileklik takıldı ama ilk bakış yarıda kaldı.");
 
-  // H-02'nin ziyareti (çocuk): bilinç AVPU'nun üç sorusuyla.
-  e.siraVar = false;
+  // H-02'nin ziyareti bitti: sarı.
   e.ziyaretKazazede = 1;
-  e.karar.renk = Renk::Belirsiz;
-  e.ekran = Ekran::AvpuGoz;
-  ekranGonder(e);
-  ekranCiz("Soru: bilinç 1/3 (çocuk, bebek)", "AVPU: gözleri açık mı? \"Evet\" derse bilinç "
-                                              "sorusu biter.");
-  bas("Hayır");
-  e.ekran = Ekran::AvpuSes;
-  ekranGonder(e);
-  ekranCiz("Soru: bilinç 2/3 (çocuk, bebek)", "AVPU: sese tepki veriyor mu?");
-  bas("Hayır");
-  e.ekran = Ekran::AvpuAgri;
-  ekranGonder(e);
-  ekranCiz("Soru: bilinç 3/3 (çocuk, bebek)", "AVPU: ağrıya uygun tepki veriyor mu?");
-  bas("Evet");
-  e.ekran = Ekran::Bitti;  // maske zaten takılıydı: ziyaret bitti
+  e.ekran = Ekran::Bitti;
   e.karar.renk = Renk::Sari;
 
   e.siraVar = true;
@@ -492,10 +477,11 @@ void sayfalar() {
   e.siraRenk = Renk::Yesil;
   ekranGonder(e);
   ekranCiz("Git: sensör", "Bir sensör yerinden çıktı ya da okumuyor.");
-  e.sebep = Sebep::Bilinc;
+  e.sebep = Sebep::Goz;
   e.siraKazazede = 5;
   ekranGonder(e);
-  ekranCiz("Git: bilinç zamanı", "Bilinci yeniden sorma zamanı geldi (yeşilde 15 dakikada bir).");
+  ekranCiz("Git: göz zamanı", "Göz tepkisini yeniden ölçme zamanı geldi (yeşilde 15 dakikada "
+                              "bir).");
 
   // Gidilecek kazazede yok.
   e.siraVar = false;
@@ -503,7 +489,7 @@ void sayfalar() {
   e.karar.renk = Renk::Sari;
   e.kalanSn = 240;
   ekranGonder(e);
-  ekranCiz("Bekle", "Son ziyaretin sonucu ve sıradaki bilinç sorusuna kalan süre.");
+  ekranCiz("Bekle", "Son ziyaretin sonucu ve sıradaki göz ölçümüne kalan süre.");
   bas("Bakılmamış var");
   ekranCiz("Bekle: bakılmamış var", "Personel bileklik takılmamış kazazede gördü; çanta bunu "
                                     "kayda yazar. Düğmeye yeniden basılınca kalkar.");

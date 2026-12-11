@@ -10,9 +10,9 @@
 //   2. Çanta ünitesi kitteki her kazazedeyi ve sürmekte olan ziyareti günceller, kol
 //      ünitesine ekran bilgisini gönderir.
 //   3. Sanal personel çalışır: kol ünitesinin gösterdiği sıradaki kazazedeye yürür,
-//      bilekliğin düğmesine basıp ziyareti başlatır, ekrandaki soruları kazazedenin
-//      gerçek durumuna göre cevaplar, sensörleri takar, yeni kazazedenin öyküsünü
-//      işaretler. Yerinden çıkmış sensörü görürse yerine takar.
+//      bilekliğin düğmesine basıp ziyareti başlatır. Kol ünitesinin ekranına göre yaş
+//      grubunu seçer, sensörleri takar, göz modülüyle göz tepkisini ölçer, maskeyi takar;
+//      yeni kazazedenin öyküsünü işaretler. Yerinden çıkmış sensörü görürse yerine takar.
 //   4. Renk değişimleri günlüğe yazılır.
 // ATT gelince simülasyon biter; kayıt ve QR metinleri o anki kitten alınır.
 //
@@ -36,7 +36,8 @@ struct SimAyarlari {
   int kitNo = 7;
   uint32_t attMs = 30 * 60000u;          // ATT'nin geldiği an
   int32_t yurumeMs = 15000;              // iki kazazede arası yürüme
-  int32_t cevapMs = 4000;                // bir soruyu cevaplama, yaş grubunu seçme
+  int32_t cevapMs = 4000;                // bir düğmeye basma, yaş grubunu seçme
+  int32_t gozOlcmeMs = 10000;            // göz modülüyle göz tepkisini ölçme
   int32_t sensorTakmaMs = 20000;         // bileklik ve solunum sensörünü takma
   int32_t maskeTakmaMs = 10000;          // maskeyi takma
   int32_t duzeltmeMs = 10000;            // çıkan sensörü yerine takma
@@ -61,7 +62,7 @@ struct Olay {
   OlayTuru tur = OlayTuru::AttGeldi;
   int bileklik = -1;            // 0 = H01
   int sahne = -1;               // senaryodaki kazazede
-  Sebep sebep = Sebep::Bilinc;  // YolaCikti
+  Sebep sebep = Sebep::Goz;     // YolaCikti
   Renk renk = Renk::Belirsiz;   // ZiyaretBitti, Atlandi, RenkDegisti: yeni renk
   Renk onceki = Renk::Belirsiz; // RenkDegisti
 };
@@ -103,7 +104,7 @@ class Simulasyon {
   bool uyariyaBak(uint32_t t);
   void oykuIsaretle(uint32_t t);
   bool bakilmamisVar() const;
-  void olay(OlayTuru tur, uint32_t t, int bileklik, int sahne, Sebep sebep = Sebep::Bilinc,
+  void olay(OlayTuru tur, uint32_t t, int bileklik, int sahne, Sebep sebep = Sebep::Goz,
             Renk renk = Renk::Belirsiz, Renk onceki = Renk::Belirsiz);
 
   // Çanta ile kol ünitesi arasındaki telsiz: mesajlar hemen ve kaybolmadan gider.

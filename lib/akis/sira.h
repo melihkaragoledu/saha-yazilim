@@ -5,34 +5,35 @@
 // edilir.
 //
 // Sebepler, önem sırasıyla:
-//   1. Kötüleşti: rengi son ziyaretten beri kötüleşti (yeşilden sarıya ya da kırmızıya,
-//      sarıdan ya da belirsizden kırmızıya).
-//   2. Kritik değer: rengi kötüleşmedi ama son ziyarette olmayan kritik bir değer var
-//      (ör. sarı kazazedenin nefesi dakikada 40). Renk üç değere baktığı için böyle bir
-//      kazazede sarı kalabilir.
-//   3. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
-//   4. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
-//   5. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı;
+//   1. Kötüleşti: rengi son ziyaretten beri kötüleşti (yeşilden sarıya ya da kırmızıya;
+//      sarıdan, belirsizden ya da mordan kırmızıya) ya da mor oldu. Mordan kırmızıya dönüş
+//      iyileşmedir ama acildir: yaşam belirtisi geri geldi. Mor olan kazazedede de personel
+//      gözü yeniden ölçer; mor bir önceki ziyaretin göz ölçümüyle verilmiş olabilir.
+//   2. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
+//   3. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
+//   4. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı;
 //      ya da maske yüzden çıktı. Sensör yerinde değilken kötüleşme görülemez.
-//   6. Bilinç: bilinci yeniden sorma zamanı geldi. Kırmızıda 5, sarıda ve yeşilde 15
-//      dakikada bir; rengi belirsizse (bilgi eksik) ya da kritik değer uyarısı varsa
-//      (kırmızıya yakın: bilinci kapanırsa kırmızı olur) 5 dakikada bir.
-// Aynı sebepte önce kırmızı, sonra belirsiz, sarı, yeşil. Bilinçte aynı renkte en çok
+//   5. Göz: göz tepkisini yeniden ölçme zamanı geldi. Kırmızıda ve belirsizde 5, sarıda
+//      ve yeşilde 15 dakikada bir. Morda yok: sensörler takılı kalır, belirti dönerse renk
+//      kırmızıya döner ve kazazede 1. sebeple öne çıkar.
+// Aynı sebepte önce kırmızı, sonra belirsiz, sarı, yeşil, mor. Gözde aynı renkte en çok
 // geciken önce. Sonra bileklik numarası (H-01 önce). Bir kazazede listede bir kez,
-// en önemli sebebiyle yer alır. Ziyaret her sebepte aynıdır: bilinç sorulur, sensörler
+// en önemli sebebiyle yer alır. Ziyaret her sebepte aynıdır: göz ölçülür, sensörler
 // kontrol edilir; ziyaret bitince sebep kalkar.
 //
 // Kaynaklar ve kararlar:
 //   - START'ta öncelikler herkes değerlendirildikten sonra belirlenir, sonra herkes
 //     yeniden kontrol edilir (San Mateo İtfaiyesi, "Triage Step by Step"): yeni
-//     kazazede bilinç sorusundan önce gelir.
+//     kazazede göz ölçümünden önce gelir.
 //   - Triyaj dinamiktir; durum değişince renk değişir, ör. sarı kırmızıya döner
 //     (StatPearls, "EMS Mass Casualty Triage"): kötüleşen kazazede öne alınır. Bakılmamış
 //     kazazededen de önce alınması öneri; danışman onaylayacak.
 //   - Süreler ATT eğitim standardından: durumu ağır olan 5, sabit olan 15 dakikada bir
 //     (JEMS, "Trend Alert"). Belirsizin 5 dakika olması proje kararı: bilgisi eksik
-//     kazazede ağır sayılır. Kritik değer uyarısı olan sarı kazazede de ağır sayılır
-//     (öneri; simülatörde bilinci kapanan kazazedenin kırmızısı 11 dakika geç görüldü).
+//     kazazede ağır sayılır.
+//   - Morda göz zamanı olmaması proje kararı (10 Aralık 2026; danışman onaylayacak):
+//     personelin zamanı yaşam belirtisi olan kazazedelere kalır, sensörler mor kazazedeyi
+//     izlemeye devam eder.
 
 #pragma once
 
@@ -40,19 +41,18 @@
 
 #include "akis.h"
 
-enum class Sebep { Kotulesti, KritikDeger, IlkBakis, YeniKazazede, Sensor, Bilinc };
+enum class Sebep { Kotulesti, IlkBakis, YeniKazazede, Sensor, Goz };
 
 struct SiraOgesi {
   int kazazede = -1;           // kazazedeler dizisindeki yeri (0 = H-01); YeniKazazede'de -1
-  Sebep sebep = Sebep::Bilinc;
+  Sebep sebep = Sebep::Goz;
   Renk renk = Renk::Belirsiz;  // kazazedenin şu anki rengi
-  int32_t gecikmeMs = 0;       // Bilinç: sorma zamanı ne kadar geçti
+  int32_t gecikmeMs = 0;       // Göz: ölçme zamanı ne kadar geçti
 };
 
 struct SiraAyarlari {
-  int32_t kirmiziMs = 5 * 60000;   // bilinç yeniden sorma aralıkları
+  int32_t kirmiziMs = 5 * 60000;   // göz yeniden ölçme aralıkları
   int32_t belirsizMs = 5 * 60000;
-  int32_t kritikMs = 5 * 60000;    // kırmızı değil ama kritik değer uyarısı var
   int32_t sariMs = 15 * 60000;
   int32_t yesilMs = 15 * 60000;
 };
@@ -64,16 +64,16 @@ struct SiraAyarlari {
 int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint32_t simdiMs,
                 SiraOgesi sira[], const SiraAyarlari& ayar = SiraAyarlari{});
 
-// Sıradaki bilinç sorma zamanına kalan süre (zamanı geçtiyse 0); ekranda "H-04: 3 dakika
-// sonra" için. -1 = ziyareti bitmiş kazazede yok.
+// Sıradaki göz ölçme zamanına kalan süre (zamanı geçtiyse 0); ekranda "H-04: 3 dakika
+// sonra" için. -1 = göz zamanı olan kazazede yok (ziyareti bitmiş ya da mor olmayan).
 int32_t kalanSureMs(const Kazazede kazazedeler[], int adet, uint32_t simdiMs,
                     const SiraAyarlari& ayar = SiraAyarlari{});
 
 // Renk son ziyaretten beri kötüleşti mi?
 bool kotulesti(Renk simdi, Renk onceki);
 
-// Önce gidilecek renk küçük sayı alır: kırmızı 0, belirsiz 1, sarı 2, yeşil 3. Sıra ve
-// QR'daki ATT sırası bunu kullanır.
+// Önce gidilecek renk küçük sayı alır: kırmızı 0, belirsiz 1, sarı 2, yeşil 3, mor 4. Sıra
+// ve QR'daki ATT sırası bunu kullanır. START'ta da yaşam belirtisi olmayan en sondadır.
 int renkSirasi(Renk r);
 
 // Sensör kazazedenin üzerinde ve okuma gönderiyor (kıpırdama sensör sorunu değil).

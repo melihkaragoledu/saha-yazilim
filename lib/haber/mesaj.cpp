@@ -53,9 +53,11 @@ int mesajBoyu(MesajTuru tur) {
     case MesajTuru::Giris: return kMesajBaslikBayt + 3;
     case MesajTuru::Oyku: return kMesajBaslikBayt + 2;
     case MesajTuru::Bakilmamis: return kMesajBaslikBayt + 1;
-    case MesajTuru::Ekran: return kMesajBaslikBayt + 13;
+    case MesajTuru::Ekran: return kMesajBaslikBayt + 12;
     case MesajTuru::QrParca: return -1;
     case MesajTuru::Degerler: return kMesajBaslikBayt + 8;
+    case MesajTuru::Goz: return kMesajBaslikBayt + 1;
+    case MesajTuru::Durum: return kMesajBaslikBayt + 9;
     default: return kMesajBaslikBayt;  // Dugme, QrIste, YanipSon, TestIste: yalnız başlık
   }
 }
@@ -130,9 +132,8 @@ int ekranMesaji(int kitNo, const EkranBilgisi& e, uint8_t m[]) {
   m[9] = static_cast<uint8_t>(e.ekran);
   m[10] = static_cast<uint8_t>(e.karar.renk);
   m[11] = static_cast<uint8_t>(e.karar.adim);
-  m[12] = static_cast<uint8_t>(e.karar.kritikUyari);
-  ikiBaytYaz(m, 13, e.kalanSn);
-  ikiBaytYaz(m, 15, e.kullanilan);
+  ikiBaytYaz(m, 12, e.kalanSn);
+  ikiBaytYaz(m, 14, e.kullanilan);
   return mesajBoyu(MesajTuru::Ekran);
 }
 
@@ -156,6 +157,20 @@ int degerMesaji(int kitNo, int kazazede, const Degerler& d, uint8_t m[]) {
   m[10] = static_cast<uint8_t>(d.bileklik);
   m[11] = static_cast<uint8_t>(d.solunum);
   return mesajBoyu(MesajTuru::Degerler);
+}
+
+// Durum, Degerler'in aynısı; sonunda bir bayt: ziyaret sürüyor mu.
+int durumMesaji(int kitNo, int kazazede, const Degerler& d, bool ziyarette, uint8_t m[]) {
+  degerMesaji(kitNo, kazazede, d, m);
+  m[0] = static_cast<uint8_t>(MesajTuru::Durum);
+  m[12] = evetHayir(ziyarette);
+  return mesajBoyu(MesajTuru::Durum);
+}
+
+int gozMesaji(int kitNo, GozTepkisi g, uint8_t m[]) {
+  baslikYaz(MesajTuru::Goz, kitNo, -1, m);
+  m[4] = static_cast<uint8_t>(g);
+  return mesajBoyu(MesajTuru::Goz);
 }
 
 int qrParcaSayisi(int uzunluk) {
@@ -186,7 +201,7 @@ int qrParcaMesaji(int kitNo, int kazazede, int metinNo, const char yazi[], int u
 bool baslikOku(const uint8_t m[], int uzunluk, MesajTuru& tur, int& kitNo, int& kazazede) {
   if (uzunluk < kMesajBaslikBayt) return false;
   if (m[0] < static_cast<int>(MesajTuru::Bileklik)) return false;
-  if (m[0] > static_cast<int>(MesajTuru::Degerler)) return false;
+  if (m[0] > static_cast<int>(MesajTuru::Durum)) return false;
   const MesajTuru t = static_cast<MesajTuru>(m[0]);
   if (t == MesajTuru::QrParca) {
     // En az bir bayt yazı, en çok bir parça.
@@ -255,12 +270,11 @@ bool bakilmamisOku(const uint8_t m[], bool& var) {
 
 bool ekranOku(const uint8_t m[], EkranBilgisi& e) {
   if (m[4] > 1) return false;
-  if (m[6] > static_cast<int>(Sebep::Bilinc)) return false;
+  if (m[6] > static_cast<int>(Sebep::Goz)) return false;
   if (m[7] > static_cast<int>(Renk::Belirsiz)) return false;
   if (m[9] > static_cast<int>(Ekran::Bitti)) return false;
   if (m[10] > static_cast<int>(Renk::Belirsiz)) return false;
   if (m[11] > static_cast<int>(Adim::Hicbiri)) return false;
-  if (m[12] > static_cast<int>(Adim::Hicbiri)) return false;
   e.siraVar = m[4] == 1;
   e.siraKazazede = deger(m[5]);
   e.sebep = static_cast<Sebep>(m[6]);
@@ -269,9 +283,8 @@ bool ekranOku(const uint8_t m[], EkranBilgisi& e) {
   e.ekran = static_cast<Ekran>(m[9]);
   e.karar.renk = static_cast<Renk>(m[10]);
   e.karar.adim = static_cast<Adim>(m[11]);
-  e.karar.kritikUyari = static_cast<Adim>(m[12]);
-  e.kalanSn = ikiBaytOku(m, 13);
-  e.kullanilan = ikiBaytOku(m, 15);
+  e.kalanSn = ikiBaytOku(m, 12);
+  e.kullanilan = ikiBaytOku(m, 14);
   return true;
 }
 
@@ -287,6 +300,19 @@ bool degerOku(const uint8_t m[], Degerler& d) {
   d.nefesAliyor = static_cast<Cevap>(m[9]);
   d.bileklik = static_cast<SensorDurumu>(m[10]);
   d.solunum = static_cast<SensorDurumu>(m[11]);
+  return true;
+}
+
+bool durumOku(const uint8_t m[], Degerler& d, bool& ziyarette) {
+  if (m[12] > 1) return false;
+  if (!degerOku(m, d)) return false;
+  ziyarette = m[12] == 1;
+  return true;
+}
+
+bool gozOku(const uint8_t m[], GozTepkisi& g) {
+  if (m[4] > static_cast<int>(GozTepkisi::Yok)) return false;
+  g = static_cast<GozTepkisi>(m[4]);
   return true;
 }
 

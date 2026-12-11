@@ -1,10 +1,10 @@
 // Hazır senaryolar: sahnedeki kazazedeler ve simülasyon ayarları.
 //
 //   deprem     10 kazazede, ATT 40. dakikada. Durağan kazazedeler yanında: nefesi hiç
-//              olmayan, yavaş kötüleşen (iç kanama), nefesi aniden duran, bilekliği
-//              gevşeyen, solunum sensörünün pili biten, kıpırdayan; maske takılamayan çocuk
-//              ve nefesi çok hızlı bebek.
-//   okul       Okulda bayılan bir öğrenci; ATT 12. dakikada. Bilinci birkaç dakikada açılır.
+//              olmayan, yavaş kötüleşen (iç kanama), nefesi aniden duran ve sonra yaşam
+//              belirtisi alınamayan (mor), bilekliği gevşeyen, solunum sensörünün pili
+//              biten, kıpırdayan; maske takılamayan çocuk ve nefesi çok hızlı bebek.
+//   okul       Okulda bayılan bir öğrenci; ATT 12. dakikada. Nabzı birkaç dakikada düzelir.
 //   kalabalik  12 kazazede, kitte 10 bileklik; ATT 30. dakikada.
 
 #pragma once

@@ -23,6 +23,7 @@ bool Canta::mesajAl(const uint8_t m[], int uzunluk, uint32_t simdiMs) {
     testKazazede_ = kazazede;  // -1: test bitti
     return true;
   }
+  if (tur == MesajTuru::Goz) return goz(m, simdiMs);
 
   if (kazazede < 0 || kazazede >= kKitBoyu) return false;  // kitte olmayan kazazede
   switch (tur) {
@@ -82,11 +83,17 @@ bool Canta::giris(int kazazede, const uint8_t m[], uint32_t simdiMs) {
   Ziyaret& z = *ziyaret_;
   switch (g) {
     case Giris::Tur: z.tur(yas, simdiMs); break;
-    case Giris::Evet: z.cevap(true, simdiMs); break;
-    case Giris::Hayir: z.cevap(false, simdiMs); break;
     case Giris::MaskeYok: z.maskeYok(simdiMs); break;
     case Giris::Atla: z.atla(simdiMs); break;
   }
+  return true;
+}
+
+bool Canta::goz(const uint8_t m[], uint32_t simdiMs) {
+  GozTepkisi g = GozTepkisi::Bilinmiyor;
+  if (!gozOku(m, g)) return false;
+  if (!ziyaretSuruyor()) return false;
+  ziyaret_->goz(g, simdiMs);
   return true;
 }
 
@@ -169,9 +176,9 @@ void Canta::qrHazirla(int kazazede, uint32_t simdiMs) {
   qrMetinNo_ = (qrMetinNo_ + 1) % 256;
 }
 
-int Canta::degerMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const {
-  if (testKazazede_ < 0) return 0;  // test modu kapalı
-  const Kazazede& k = kit_[testKazazede_];
+// Kazazedenin anlık rengi ve değerleri.
+Degerler Canta::degerler(int kazazede, uint32_t simdiMs) const {
+  const Kazazede& k = kit_[kazazede];
   Degerler d;
   d.renk = kazazedeKarari(k, simdiMs).renk;
   d.nabiz = k.bileklik.nabiz(simdiMs);
@@ -180,7 +187,19 @@ int Canta::degerMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const {
   d.nefesAliyor = k.solunum.nefesAliyor();
   d.bileklik = k.bileklik.durum(simdiMs);
   d.solunum = k.solunum.durum(simdiMs);
-  return degerMesaji(kitNo_, testKazazede_, d, m);
+  return d;
+}
+
+int Canta::degerMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const {
+  if (testKazazede_ < 0) return 0;  // test modu kapalı
+  return degerMesaji(kitNo_, testKazazede_, degerler(testKazazede_, simdiMs), m);
+}
+
+int Canta::durumMesajiHazirla(int kazazede, uint32_t simdiMs, uint8_t m[]) const {
+  if (kazazede < 0 || kazazede >= kKitBoyu) return 0;
+  if (!kullanimda(kit_[kazazede], simdiMs)) return 0;
+  const bool ziyarette = ziyaretSuruyor() && ziyaretKazazede_ == kazazede;
+  return durumMesaji(kitNo_, kazazede, degerler(kazazede, simdiMs), ziyarette, m);
 }
 
 int Canta::qrParcaAdedi() const { return qrParcaSayisi(qrUzunluk_); }

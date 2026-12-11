@@ -1,0 +1,236 @@
+# Donanım: cihazlar, görevleri ve bağlantıları
+
+Bu klasör, `lib/` altındaki kodu elektronik malzeme listesindeki (9 Aralık 2026) parçalara
+bağlayan kodu içerir. Hangi cihazın ne iş yaptığı ve hangi parçanın hangi pine bağlandığı
+burada yazılı. Listede yazmayan konularda seçim yazılım tarafından yapıldı; bunlar
+"Proje kararı" diye işaretli.
+
+## Cihazlar
+
+Bir kitte dört çeşit cihaz var. Hepsi merkezin (Raspberry Pi) kurduğu Wi-Fi ağına bağlanır;
+birbirleriyle değil, yalnız merkezle konuşur.
+
+| Cihaz | Adet | Parçalar (listeden) | Ne yapar |
+|---|---|---|---|
+| Kazazede bilekliği | kazazede başına 1 (en çok 10) | XIAO ESP32S3, MAX30102, ADS1115 + NTC termistörlü kanül, 1,3" ekran, 8'li LED şerit, titreşim motoru, düğme, pil | Nabız, oksijen ve nefesi ölçer, merkeze gönderir. Merkezden gelen rengi ekranda ve LED'lerde gösterir. Düğmesine basılınca ziyaret başlar. |
+| Personel bilekliği | 1 | Kazazede bilekliğinin aynısı, sensörsüz (nabız sensörü, ADS1115 ve kanül jakı takılmaz) | Eski tasarımdaki "kol ünitesi": personele sıradaki kazazedeyi söyler ("H-03'e git"), ziyaretin ekranlarını gösterir, titreşir, ATT için QR gösterir. |
+| Göz modülü | 1 | ESP32-CAM, 2 kızılötesi LED, beyaz LED, düğme, pil | Düğmeye basılınca göz bebeğinin ışığa tepkisini ölçer, sonucu merkeze gönderir. |
+| Merkez | 1 | Raspberry Pi 5, 7" dokunmatik ekran, powerbank | Kitin Wi-Fi ağını kurar. Eski tasarımdaki "çanta ünitesi"nin işini yapar: rengi hesaplar, sırayı tutar, kaydı SD karta yazar. Ekranda kazazede tablosunu, grafikleri ve QR'ı gösterir. |
+
+Hangi kod nerede çalışır:
+
+| Kod (`lib/`) | Kazazede bilekliği | Personel bilekliği | Göz modülü | Merkez |
+|---|---|---|---|---|
+| `triyaj` (renk kuralı) | | | | ✓ |
+| `sensor` (nabız, nefes, göz ve maske kararları) | ham sinyal işleme (`ppg`, `ntc`) | | göz bebeği (`gozbebegi`) | ✓ |
+| `akis`, `kayit` (ziyaret, sıra, kayıt, QR metni) | | | | ✓ |
+| `haber` (mesajlar) | ✓ | ✓ | ✓ | ✓ |
+| `kol` (personelin ekranları), `qr` | | ✓ | | ✓ (QR) |
+| `desen` (titreşim ve ışık zamanlaması) | ✓ | ✓ | | |
+
+## Proje kararları (malzeme listesinden farklı olanlar)
+
+- **Personel bilekliği için listeye bir bileklik seti daha eklenmeli.** Listede personelin
+  ekranı yok; eski tasarımda bu iş "kol ünitesi"nindi. Bileklik setinde ekran, titreşim
+  motoru ve düğme olduğu için aynı set kullanılır. Nabız sensörü, ADS1115 ve jak gerekmez.
+- **Rengi merkez hesaplar** (listede: bileklik). Renk için göz tepkisi (göz modülünden),
+  yaş grubu (personelden) ve renk titremesi önlemi (son 30 saniye) gerekiyor; bunların hepsi
+  merkezde. Renk tek yerde hesaplanınca bileklik, kayıt ve ATT'nin özeti hep aynı rengi
+  gösterir. Bileklik rengi saniyede bir merkezden alır.
+- **Göz modülü sonucu doğrudan merkeze gönderir** (listede: bilekliğe). Bütün cihazlar zaten
+  merkezin ağında. Göz modülü hangi kazazedeyi ölçtüğünü bilmez; merkez sonucu o an sürmekte
+  olan ziyarete yazar (bkz. `lib/haber/mesaj.h`).
+- **QR personel bilekliğinde ve merkez ekranında gösterilir** (listede: kazazede bilekliğinde).
+  Bu, 10 Aralık 2026 kararı. Personel bilekliğinin ekranı küçük (1,3"); telefon okuyamazsa
+  merkezin 7" ekranındaki QR kullanılır.
+- **Personel bilekliğinde tek düğme:** kısa basınca sıradaki seçenek seçilir, uzun basınca
+  seçilen düğmeye basılmış olur. Yeni parça gerekmez. Sahada zor gelirse bilekliğe iki
+  düğme daha eklenebilir.
+- **Kıpırdama:** listede ivmeölçer yok. Bileklik kıpırdamayı nabız sinyalinin bozulmasından
+  anlar (bkz. `lib/sensor/ppg.h`).
+
+## Haberleşme
+
+- Merkez kendi Wi-Fi ağını kurar (internet gerekmez). Ağın adı `TRIYAJ-` ve kit numarası
+  (ör. `TRIYAJ-007`). Merkezin adresi sabit: `10.42.0.1`.
+- Mesajlar `lib/haber/mesaj.h`'deki biçimde, UDP ile, 4210 numaralı kapıdan gider.
+- Cihazlar mesajlarını merkezin adresine gönderir. Merkez cihazlara giden mesajları ağdaki
+  herkese gönderir (yayın); her cihaz yalnız kendi kitinin ve kendi numarasının mesajını alır.
+  Mesajlar saniyede bir yinelendiği için kaybolan mesajın yerini sonraki alır.
+- QR isteğinin cevabı (QR metninin parçaları) yalnız isteyen cihaza gider. Wi-Fi tek
+  cihaza gönderilen mesajın ulaştığını denetler, ulaşmazsa yeniden gönderir; QR parçaları
+  saniyede bir yinelenmediği için kaybolmamalı.
+
+## Klasörler
+
+| Klasör | İçinde |
+|---|---|
+| `bileklik/` | Kazazede bilekliğinin yazılımı (`main.cpp`) |
+| `personel/` | Personel bilekliğinin yazılımı (`main.cpp`): kol ünitesinin (`lib/kol`) sayfalarını çizer |
+| `goz/` | Göz modülünün yazılımı (`main.cpp`): kamerayı ve LED'leri sürer, ölçümü `lib/sensor/gozbebegi` yapar |
+| `merkez/` | Merkezin programı (Raspberry Pi): Wi-Fi (`udp`), gelen ve giden mesajlar (`merkez`), ekran (`ekran`), `main.cpp`; Pi'de derleme (`derle.sh`), başlatma (`baslat.sh`), kurulum notu (`KURULUM.md`) |
+| `ortak/` | Cihazların ortak kodu: Wi-Fi (`ag`), bilekliklerin ekranı, LED'leri, düğmesi, motoru ve pili (`bileklik_donanimi`), yüklemeden önce değiştirilen ayarlar (`ayar.h`) |
+| `platformio.ini` | Hangi cihaz hangi kartla ve hangi kütüphanelerle derlenir |
+
+Kütüphaneler (PlatformIO kendisi indirir): SparkFun MAX3010x (nabız sensörü), Adafruit
+ADS1X15 (termistörün gerilimi), Adafruit ST7789 ve GFX (ekran), U8g2_for_Adafruit_GFX (ekranda
+Türkçe harfler), Adafruit NeoPixel (LED şerit). Göz modülünün kamera kütüphanesi
+(esp32-camera) Arduino altyapısının içinde gelir. Merkez SDL2 ve SDL2_ttf kullanır (ekran,
+dokunma, yazı); Pi'ye `apt` ile kurulur (`merkez/KURULUM.md`).
+
+## Bilekliklerin ekranı
+
+Kazazede bilekliği: üstte bilekliğin numarası (H01) ve rengi, altında merkezin hesapladığı
+nabız, oksijen ve nefes, eksik sensör ("Kanül takılı değil"), pil ve "Ziyarette". Merkezden
+5 saniye renk gelmezse renk yazılmaz, LED'ler söner. Sıradaki kazazede bu bileklikse LED'ler
+saniyede bir yanıp söner.
+
+Personel bilekliği: üstte başlık (zemin, sayfanın kazazedesinin rengi), altında 3 satır,
+en altta 2 × 2 seçenek. Tek düğmeyle kullanılır:
+- **Kısa basış:** sıradaki seçenek seçilir; seçili seçenek beyazdır.
+- **Uzun basış (en az 0,8 saniye):** seçili seçenek yapılır, motor kısa titrer.
+- Sayfa değişince seçim ilk seçeneğe döner. Seçenekler son 1 saniyede değiştiyse uzun basış
+  yok sayılır: personel eski sayfadaki bir seçeneğe basmak istemiş olabilir.
+- QR sayfasında QR ekranın üstünü kaplar; altta QR'ın başlığı ve köşeli ayraç içinde seçili
+  seçenek yazar. Bir QR karesi 2 piksel (yaklaşık 0,2 mm): telefon okuyamazsa merkezin
+  ekranındaki QR kullanılır.
+- Personel bilekliğinin LED'leri kullanılmaz (takılmasa da olur).
+
+Yazı sığmazsa küçülür; en küçük harfle de sığmazsa iki satıra bölünür.
+
+Örnek ekranlar (yazılım bilgisayarda sahte donanımla çalıştırılıp çizildi; 2 kat büyük):
+`ornekler/kazazede_bilekligi_ekranlari.png`, `ornekler/personel_bilekligi_ekranlari.png`.
+
+## Göz modülü
+
+Personel modülü kazazedenin gözüne tutar (lastik kapak göze oturur) ve düğmeye basar.
+Ölçüm yaklaşık 2,5 saniye sürer; bu sırada modül oynatılmamalı:
+
+1. Kızılötesi LED'ler yanar (göz kızılötesini görmez, göz bebeği değişmez). Yarım saniye
+   kamera ışığa alışır.
+2. 1 saniye ışıksız resim çekilir: göz bebeğinin ilk çapı.
+3. Beyaz LED yanar, 1 saniye daha resim çekilir: göz bebeği küçülür.
+4. Sonuç merkeze gider. Personel bilekliği kendiliğinden sonraki sayfaya geçer.
+
+Kartın kırmızı LED'i: ölçüm sürerken yanar, sonuç gidince söner. Ölçülemediyse (göz
+kırpıldı, modül kaydı, göz bebeği bulunamadı) ya da ağ yoksa 2 saniye hızlı yanıp söner:
+personel yeniden ölçer. Beklerken ağ yoksa yavaş yanıp söner.
+
+Karar (ayrıntı ve kaynaklar `lib/sensor/gozbebegi.h`'de). Sağlıklı yetişkinde göz bebeği
+ışıkta ortalama %35 küçülür, küçülme ortalama 0,23 saniyede başlar, ortalama hız saniyede
+2,74 mm'dir (470 kişi; [Rattan ve ark., 2024](https://doi.org/10.4103/IJO.IJO_953_23)).
+Modül ışıktan önceki çapa ve ışıktan 0,8 saniye sonraki çapa bakar:
+
+| Sonuç | Ne zaman | Renk için |
+|---|---|---|
+| Yok | %5'ten az küçüldü (bundan azı kameranın ölçüm payında; proje kararı) | kritik; nefes ve nabız da yoksa mor |
+| Zayıf | saniyede 0,8 mm'den yavaş küçüldü ([Shoyombo ve ark., 2018](https://www.nature.com/articles/s41598-018-25477-7): anormal) | kritik |
+| Gecikmeli | saniyede 1,4 mm'den yavaş (sağlıklıların ortalamasının iki standart sapma altı) | anormal |
+| Normal | daha hızlı | normal |
+
+Modülün yapımı için öneriler (elektronik tarafıyla kesinleşecek):
+- **Lastik kapak:** Göze oturan, ışık geçirmeyen bir kapak (ör. dürbün ya da kamera vizörü
+  lastiği). Ortam ışığı göz bebeğini önceden küçültür, küçülme azalır; kapak bunu ve
+  modülün gözden uzaklaşmasını önler.
+- **Kameranın odağı:** Gözün durduğu uzaklığa (yaklaşık 3 cm) ayarlanır; OV2640'ın merceği
+  biraz çevrilerek yapılır.
+- **LED'ler yandan:** Kızılötesi ve beyaz LED'ler kameranın hemen yanına değil, biraz
+  uzağına konur. Işık kameranın tam yanından gelirse göz bebeği parlak görünebilir
+  (fotoğraftaki kırmızı göz); yöntem göz bebeğini koyu bekler.
+- **Beyaz LED:** muayene feneri kadar parlak yeter (ör. 5 mm beyaz LED).
+
+## Merkezin ekranı
+
+Merkezin 7" ekranında üç sayfa var (`merkez/ekran.h`):
+- **Tablo:** Üstte renklere göre kazazede sayısı, sıradaki kazazede ve sürmekte olan
+  ziyaret. Altında kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen,
+  nefes, göz tepkisi, son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
+  turuncu yazar (ör. "Bileklik yerinde değil").
+- **Kazazede:** Bir satıra dokununca açılır. Rengin sebebi (ör. "Kritik: nabız"), değerler,
+  yaş grubu, öykü, sensörlerin durumu ve son 30 dakikanın nabız, nefes ve oksijen grafiği
+  (dakika kayıtlarından).
+- **QR:** Kazazedenin sayfasındaki "ATT için QR" ya da tablodaki "Olay özeti" düğmesiyle
+  açılır. QR'ın metni personel bilekliğindekiyle aynı (`lib/kayit`); dakikada bir yenilenir.
+- **Gizlilik:** 5 dakika dokunulmazsa ekran tabloya döner (personel bilekliğindeki QR da
+  5 dakikada kapanır).
+
+Ekran saniyede bir ve dokununca yeniden çizilir. Ekrandaki renk ve değerler bilekliklere
+gidenlerle aynıdır.
+
+Örnek ekranlar (ekran bilgisayardaki Linux'ta gerçek SDL2 ile çizildi; yarı boy; 35
+dakikalık örnek bir olay): `ornekler/merkez_ekranlari.png`.
+
+## Derleme ve yükleme
+
+Merkezin programı PlatformIO ile değil, Raspberry Pi'nin kendisinde derlenir:
+`merkez/KURULUM.md`. Aşağıdaki adımlar ESP32 cihazları için.
+
+
+1. Bilgisayara PlatformIO kurulur (VS Code eklentisi ya da `pip install platformio`).
+   İlk derlemede ESP32 araçlarını kendisi indirir; diskte 5-6 GB yer tutar. Üç cihazın
+   yazılımı da 11 Aralık 2026'da hatasız ve uyarısız derlendi.
+2. `ortak/ayar.h` açılır: kit numarası, bilekliğin numarası (`kKazazedeNo`: 0 = H01 ...
+   9 = H10) ve Wi-Fi şifresi yazılır. Her bileklik farklı numarayla yüklenir.
+3. Bileklik USB ile bağlanır, `donanim` klasöründe:
+   `pio run -e bileklik -t upload` (kazazede bilekliği) ya da
+   `pio run -e personel -t upload` (personel bilekliği).
+   Göz modülü CP2102 ile bağlanır, GPIO 0 GND'ye bağlıyken kart açılır:
+   `pio run -e goz -t upload`. Sonra GPIO 0 ayrılır, kart yeniden açılır.
+4. Ölçümleri görmek için: `pio device monitor`. Bileklik saniyede bir nabzı, sinyal
+   kalitesini, temas ve kıpırdama durumunu, kanülün sıcaklığını ve ağa bağlı olup olmadığını
+   yazar. Nabız sensörü ya da ADS1115 bulunamazsa açılışta yazar.
+
+Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
+- `lib/sensor/ppg.h` → `temasAlt`: sensör deriye değmiyorken ve değerken kızılötesi değeri
+  izlenir, ikisinin arasına konur.
+- `lib/sensor/ntc.h` → `enAzSalinim`: kanül takılıyken nefes yokkenki sıcaklık oynaması
+  izlenir; bu değer ondan büyük kalmalı.
+- Göz modülü, `goz/main.cpp`:
+  - `kPikselMm`: modül bir cetvele, gözün duracağı yere tutulur; seri ekrandan değil,
+    çekilen resimden 1 mm'nin kaç piksel olduğu sayılır. Yanlışsa hız yanlış çıkar.
+  - `kPozlama`, `kKazanc`: seri ekranda her ölçümde "fark" yazar (göz bebeği resmin
+    ortalamasından ne kadar koyu). En az 60 olmalı; göz bebeği koyu, iris gri, deri açık
+    görünecek şekilde ayarlanır.
+  - Mankenin mekanik irisiyle denenir: tepki yok, yavaş ve hızlı.
+
+## Bağlantılar
+
+### Kazazede bilekliği ve personel bilekliği (XIAO ESP32S3)
+
+| XIAO pini | GPIO | Bağlanan |
+|---|---|---|
+| D0 | 1 | Pil gerilimi: pil + → 100K → D0 → 100K → GND |
+| D1 | 2 | Ekran DC |
+| D2 | 3 | Ekran CS |
+| D3 | 4 | Ekran RST |
+| D4 | 5 | I²C SDA: MAX30102 ve ADS1115 |
+| D5 | 6 | I²C SCL: MAX30102 ve ADS1115 |
+| D6 | 43 | LED şerit veri (DIN) |
+| D7 | 44 | Düğme (öbür ucu GND; iç direnç kullanılır) |
+| D8 | 7 | Ekran SCL (SPI saat) |
+| D9 | 8 | Titreşim motoru: 1K → 2N2222 tabanı; motor 3V3 ile transistör arasında, uçlarında 1N4148 |
+| D10 | 9 | Ekran SDA (SPI veri) |
+
+- Ekranın BLK (arka ışık) ucu 3V3'e bağlanır.
+- ADS1115: ADDR ucu GND'ye (adres 0x48). Termistör A0'a: 3V3 → 10K → A0 → termistör → GND.
+  A0 ile GND arasına 100 nF. Jak boşken A0 3,3 V'a çıkar; bileklik bundan "kanül takılı değil"
+  anlar.
+- MAX30102'nin adresi 0x57; I²C 3,3 V seviyesinde (listedeki not).
+- D6 açılışta birkaç milisaniye veri yazar; LED'ler açılışta bir an yanıp sönebilir, zararsız.
+
+### Göz modülü (ESP32-CAM, AI-Thinker)
+
+| GPIO | Bağlanan |
+|---|---|
+| 12 | Beyaz LED: 1K → 2N2222 tabanı (açılışta düşük kalır, LED yanmaz) |
+| 13 | Düğme (öbür ucu GND; iç direnç kullanılır) |
+| 14 | Kızılötesi LED'ler: 1K → 2N2222 tabanı |
+| 33 | Kartın üstündeki kırmızı LED: ölçüm sürüyor / sonuç gitti (kodda) |
+
+- SD kart kullanılmaz; GPIO 4'teki kartın kendi flaş LED'i kodda hep kapalı tutulur.
+- Yazılım yüklemek için CP2102: U0R, U0T, GND; yüklerken GPIO 0 GND'ye.
+
+### Merkez (Raspberry Pi 5)
+
+- Ekran DSI ile bağlı; dikey kullanılır (720 × 1280).
+- Wi-Fi ağı, derleme ve programın açılışta başlaması: `merkez/KURULUM.md`.

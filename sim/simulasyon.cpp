@@ -10,11 +10,10 @@ namespace {
 const char* sebepAdi(Sebep s) {
   switch (s) {
     case Sebep::Kotulesti: return "kötüleşti";
-    case Sebep::KritikDeger: return "kritik değer";
     case Sebep::IlkBakis: return "ilk bakış";
     case Sebep::YeniKazazede: return "yeni kazazede";
     case Sebep::Sensor: return "sensör";
-    default: return "bilinç zamanı";
+    default: return "göz zamanı";
   }
 }
 
@@ -27,16 +26,12 @@ const char* yasDugmesi(Yas y) {
   }
 }
 
-const char* cevapDugmesi(bool evet) {
-  if (evet) return "Evet";
-  return "Hayır";
-}
-
 const char* renkAdi(Renk r) {
   switch (r) {
     case Renk::Kirmizi: return "KIRMIZI";
     case Renk::Sari: return "SARI";
     case Renk::Yesil: return "YEŞİL";
+    case Renk::Mor: return "MOR";
     default: return "BELİRSİZ";
   }
 }
@@ -111,7 +106,7 @@ void Simulasyon::saniye() {
     if (!renkBiliniyor_[b]) continue;
     const Renk r = kazazedeKarari(canta_.kit()[b], t).renk;
     if (r != sonRenk_[b]) {
-      olay(OlayTuru::RenkDegisti, t, b, sahneOf(b), Sebep::Bilinc, r, sonRenk_[b]);
+      olay(OlayTuru::RenkDegisti, t, b, sahneOf(b), Sebep::Goz, r, sonRenk_[b]);
       sonRenk_[b] = r;
     }
   }
@@ -207,7 +202,7 @@ bool Simulasyon::uyariyaBak(uint32_t t) {
 
 void Simulasyon::ziyaretiBitir(uint32_t t, OlayTuru tur) {
   const Renk r = kazazedeKarari(canta_.kit()[hedefBileklik_], t).renk;
-  olay(tur, t, hedefBileklik_, hedefSahne_, Sebep::Bilinc, r);
+  olay(tur, t, hedefBileklik_, hedefSahne_, Sebep::Goz, r);
   renkBiliniyor_[hedefBileklik_] = true;
   sonRenk_[hedefBileklik_] = r;
   is_ = Is::Bos;
@@ -277,8 +272,8 @@ void Simulasyon::personel(uint32_t t) {
       break;
   }
 
-  // Ziyaret: kol ünitesindeki soruyu kazazedenin gerçek durumuna göre cevaplar. Çanta
-  // ziyareti bu saniye güncelledi (canta_.saniye).
+  // Ziyaret: kol ünitesindeki işi kazazedenin gerçek durumuna göre yapar. Çanta ziyareti bu
+  // saniye güncelledi (canta_.saniye).
   if (uyariyaBak(t)) return;
   const Ekran ekran = kol_.bilgi().ekran;
   if (ekran != sonEkran_) {
@@ -294,6 +289,7 @@ void Simulasyon::personel(uint32_t t) {
   SanalSensorler& sensor = sensor_[hedefSahne_];
   const Fizyoloji f = s.durum(t);
   const bool cevapZamani = gecen >= ayar_.cevapMs;
+  uint8_t m[kMesajEnFazlaBayt];
   switch (sonEkran_) {
     case Ekran::Tur:
       if (cevapZamani) bas(yasDugmesi(s.yas), t);
@@ -301,17 +297,12 @@ void Simulasyon::personel(uint32_t t) {
     case Ekran::SensorTak:
       if (gecen >= ayar_.sensorTakmaMs && !sensor.bileklikTakili()) sensor.bileklikVeSolunumTak(t);
       break;
-    case Ekran::Komuta:
-      if (cevapZamani) bas(cevapDugmesi(f.komutaUyar), t);
-      break;
-    case Ekran::AvpuGoz:
-      if (cevapZamani) bas(cevapDugmesi(f.avpu == Avpu::Uyanik), t);
-      break;
-    case Ekran::AvpuSes:
-      if (cevapZamani) bas(cevapDugmesi(f.avpu == Avpu::Sese), t);
-      break;
-    case Ekran::AvpuAgri:
-      if (cevapZamani) bas(cevapDugmesi(f.avpu == Avpu::AgriyaUygun), t);
+    case Ekran::GozOlc:
+      // Göz modülü ölçümü bitirince kazazedenin o anki göz tepkisini çantaya gönderir.
+      if (gecen >= ayar_.gozOlcmeMs) {
+        canta_.mesajAl(m, gozMesaji(ayar_.kitNo, f.goz, m), t);
+        kolaEkranGonder(t);
+      }
       break;
     case Ekran::MaskeTak:
       if (!s.maskeTakilabilir) {
