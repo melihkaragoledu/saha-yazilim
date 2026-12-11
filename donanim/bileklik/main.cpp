@@ -55,6 +55,11 @@ uint32_t durumMs = 0;
 
 BileklikOkuma sonOkuma;  // nabız sensörünün son okuması
 
+// Son saniyedeki kızılötesi ışığın toplamı ve örnek sayısı. Ortalaması seri ekrana yazılır:
+// ppg.h'deki temasAlt ("deriye değiyor mu" sınırı) bu değere bakılarak seçilir.
+uint32_t isikToplami = 0;
+int isikAdedi = 0;
+
 uint32_t ntcMs = 0;      // termistörün son okunduğu an
 uint32_t saniyeMs = 0;   // saniyede bir yapılan işlerin son zamanı
 bool basildi = false;    // düğmeye en az bir kez basıldı
@@ -70,7 +75,10 @@ void nabizSensorunuOku() {
   if (!nabizSensoruVar) return;
   nabizSensoru.check();  // sensörde biriken ölçümleri alır
   while (nabizSensoru.available()) {
-    ppg.ornekEkle(nabizSensoru.getFIFORed(), nabizSensoru.getFIFOIR());
+    const uint32_t kizilotesi = nabizSensoru.getFIFOIR();
+    ppg.ornekEkle(nabizSensoru.getFIFORed(), kizilotesi);
+    isikToplami += kizilotesi;
+    ++isikAdedi;
     nabizSensoru.nextSample();
   }
 }
@@ -218,12 +226,18 @@ void saniyedeBir(uint32_t simdi) {
 
   ekraniCiz(simdi);
 
+  // Son saniyedeki kızılötesi ışığın ortalaması; sensör yoksa 0.
+  int ortalamaIsik = 0;
+  if (isikAdedi > 0) ortalamaIsik = isikToplami / isikAdedi;
+  isikToplami = 0;
+  isikAdedi = 0;
+
   // Bilgisayara bağlıyken ölçümler izlenebilir (pio device monitor).
-  Serial.printf("nabız %d kalite %d temas %d kıpırdama %d spo2 %d | burun %d %.2f °C "
+  Serial.printf("nabız %d kalite %d temas %d ışık %d kıpırdama %d spo2 %d | burun %d %.2f °C "
                 "ağız %d %.2f °C | ağ %d\n",
-                sonOkuma.nabiz, sonOkuma.kalite, sonOkuma.temas, sonOkuma.kipirdama,
-                sonOkuma.spo2, burun.takili(), burun.sicaklik(), agiz.takili(),
-                agiz.sicaklik(), agaBagli());
+                sonOkuma.nabiz, sonOkuma.kalite, sonOkuma.temas, ortalamaIsik,
+                sonOkuma.kipirdama, sonOkuma.spo2, burun.takili(), burun.sicaklik(),
+                agiz.takili(), agiz.sicaklik(), agaBagli());
 }
 
 }  // namespace

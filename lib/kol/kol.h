@@ -7,7 +7,7 @@
 // (10. adım). Bilgisayarda test edilir; simülatörün personeli de ekranı bunun üzerinden
 // okur, düğmelere bunun üzerinden basar.
 //
-// Kurallar (öneri; yazıları danışman okuyup onaylayacak):
+// Kurallar (danışman örnek ekranları 11 Aralık 2026'da uygun buldu):
 //   - Eğitimsiz kullanıcı için günlük dil ve büyük düğmeler: bir sayfada en çok 4 düğme,
 //     ekranda tek soru. Zemin rengi kazazedenin rengi.
 //   - Sayfalar:

@@ -185,13 +185,14 @@ Merkezin programı PlatformIO ile değil, Raspberry Pi'nin kendisinde derlenir:
    Göz modülü CP2102 ile bağlanır, GPIO 0 GND'ye bağlıyken kart açılır:
    `pio run -e goz -t upload`. Sonra GPIO 0 ayrılır, kart yeniden açılır.
 4. Ölçümleri görmek için: `pio device monitor`. Bileklik saniyede bir nabzı, sinyal
-   kalitesini, temas ve kıpırdama durumunu, kanüldeki iki termistörün (burun, ağız) takılı
-   olup olmadığını ve sıcaklığını, ağa bağlı olup olmadığını
-   yazar. Nabız sensörü ya da ADS1115 bulunamazsa açılışta yazar.
+   kalitesini, temas durumunu, son saniyedeki kızılötesi ışığın ortalamasını ("ışık"),
+   kıpırdama durumunu, kanüldeki iki termistörün (burun, ağız) takılı olup olmadığını ve
+   sıcaklığını, ağa bağlı olup olmadığını yazar. Nabız sensörü ya da ADS1115 bulunamazsa
+   açılışta yazar.
 
 Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
-- `lib/sensor/ppg.h` → `temasAlt`: sensör deriye değmiyorken ve değerken kızılötesi değeri
-  izlenir, ikisinin arasına konur.
+- `lib/sensor/ppg.h` → `temasAlt`: sensör deriye değmiyorken ve değerken seri ekrandaki
+  "ışık" değeri izlenir, ikisinin arasına konur.
 - `lib/sensor/ntc.h` → `enAzSalinim`: kanül takılıyken nefes yokkenki sıcaklık oynaması
   izlenir; bu değer ondan büyük kalmalı.
 - İki termistör mankende birlikte denenir: merkezdeki nefes hızı verilen nefes sayısıyla aynı
