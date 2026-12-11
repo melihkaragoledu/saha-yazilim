@@ -13,7 +13,7 @@ void mesajIsle(Canta& canta, const uint8_t m[], int uzunluk, uint32_t kaynak, ui
       adreseGonder(kaynak, cevap, canta.qrParcaMesajiHazirla(p, cevap));
     }
   }
-  if (tur != MesajTuru::Bileklik && tur != MesajTuru::Solunum && tur != MesajTuru::Maske) {
+  if (tur != MesajTuru::Bileklik && tur != MesajTuru::Solunum) {
     herkeseGonder(cevap, canta.ekranMesajiHazirla(simdiMs, cevap));
   }
 }

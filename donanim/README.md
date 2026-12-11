@@ -12,9 +12,9 @@ birbirleriyle değil, yalnız merkezle konuşur.
 
 | Cihaz | Adet | Parçalar (listeden) | Ne yapar |
 |---|---|---|---|
-| Kazazede bilekliği | kazazede başına 1 (en çok 10) | XIAO ESP32S3, MAX30102, ADS1115 + NTC termistörlü kanül, 1,3" ekran, 8'li LED şerit, titreşim motoru, düğme, pil | Nabız, oksijen ve nefesi ölçer, merkeze gönderir. Merkezden gelen rengi ekranda ve LED'lerde gösterir. Düğmesine basılınca ziyaret başlar. |
+| Kazazede bilekliği | kazazede başına 1 (en çok 10) | XIAO ESP32S3, MAX30102, ADS1115 + iki NTC termistörlü kanül (burun ve ağız), 1,3" ekran, 8'li LED şerit, titreşim motoru, düğme, pil | Nabız, oksijen ve nefesi ölçer, merkeze gönderir. Merkezden gelen rengi ekranda ve LED'lerde gösterir. Düğmesine basılınca ziyaret başlar. |
 | Personel bilekliği | 1 | Kazazede bilekliğinin aynısı, sensörsüz (nabız sensörü, ADS1115 ve kanül jakı takılmaz) | Eski tasarımdaki "kol ünitesi": personele sıradaki kazazedeyi söyler ("H-03'e git"), ziyaretin ekranlarını gösterir, titreşir, ATT için QR gösterir. |
-| Göz modülü | 1 | ESP32-CAM, 2 kızılötesi LED, beyaz LED, düğme, pil | Düğmeye basılınca göz bebeğinin ışığa tepkisini ölçer, sonucu merkeze gönderir. |
+| Göz modülü | 1 | ESP32-CAM, 2 kızılötesi LED, beyaz LED, düğme, pil; gözlüğe takılı | Düğmeye basılınca göz bebeğinin ışığa tepkisini ölçer, sonucu merkeze gönderir. |
 | Merkez | 1 | Raspberry Pi 5, 7" dokunmatik ekran, powerbank | Kitin Wi-Fi ağını kurar. Eski tasarımdaki "çanta ünitesi"nin işini yapar: rengi hesaplar, sırayı tutar, kaydı SD karta yazar. Ekranda kazazede tablosunu, grafikleri ve QR'ı gösterir. |
 
 Hangi kod nerede çalışır:
@@ -22,7 +22,7 @@ Hangi kod nerede çalışır:
 | Kod (`lib/`) | Kazazede bilekliği | Personel bilekliği | Göz modülü | Merkez |
 |---|---|---|---|---|
 | `triyaj` (renk kuralı) | | | | ✓ |
-| `sensor` (nabız, nefes, göz ve maske kararları) | ham sinyal işleme (`ppg`, `ntc`) | | göz bebeği (`gozbebegi`) | ✓ |
+| `sensor` (nabız, nefes ve göz kararları) | ham sinyal işleme (`ppg`, `ntc`) | | göz bebeği (`gozbebegi`) | ✓ |
 | `akis`, `kayit` (ziyaret, sıra, kayıt, QR metni) | | | | ✓ |
 | `haber` (mesajlar) | ✓ | ✓ | ✓ | ✓ |
 | `kol` (personelin ekranları), `qr` | | ✓ | | ✓ (QR) |
@@ -36,16 +36,18 @@ Hangi kod nerede çalışır:
 - **Rengi merkez hesaplar** (listede: bileklik). Renk için göz tepkisi (göz modülünden),
   yaş grubu (personelden) ve renk titremesi önlemi (son 30 saniye) gerekiyor; bunların hepsi
   merkezde. Renk tek yerde hesaplanınca bileklik, kayıt ve ATT'nin özeti hep aynı rengi
-  gösterir. Bileklik rengi saniyede bir merkezden alır.
+  gösterir. Bileklik rengi saniyede bir merkezden alır. Elektronik ekibi uygun buldu (11 Aralık).
 - **Göz modülü sonucu doğrudan merkeze gönderir** (listede: bilekliğe). Bütün cihazlar zaten
   merkezin ağında. Göz modülü hangi kazazedeyi ölçtüğünü bilmez; merkez sonucu o an sürmekte
-  olan ziyarete yazar (bkz. `lib/haber/mesaj.h`).
+  olan ziyarete yazar (bkz. `lib/haber/mesaj.h`). Elektronik ekibi uygun buldu (11 Aralık).
 - **QR personel bilekliğinde ve merkez ekranında gösterilir** (listede: kazazede bilekliğinde).
   Bu, 10 Aralık 2026 kararı. Personel bilekliğinin ekranı küçük (1,3"); telefon okuyamazsa
   merkezin 7" ekranındaki QR kullanılır.
 - **Personel bilekliğinde tek düğme:** kısa basınca sıradaki seçenek seçilir, uzun basınca
   seçilen düğmeye basılmış olur. Yeni parça gerekmez. Sahada zor gelirse bilekliğe iki
   düğme daha eklenebilir.
+- **Kanülün jakı üç uçlu olmalı** (öneri; elektronik ekibi kesinleştirir): iki termistör ve ortak GND,
+  ör. 3,5 mm stereo jak.
 - **Kıpırdama:** listede ivmeölçer yok. Bileklik kıpırdamayı nabız sinyalinin bozulmasından
   anlar (bkz. `lib/sensor/ppg.h`).
 
@@ -103,8 +105,9 @@ Yazı sığmazsa küçülür; en küçük harfle de sığmazsa iki satıra böl�
 
 ## Göz modülü
 
-Personel modülü kazazedenin gözüne tutar (lastik kapak göze oturur) ve düğmeye basar.
-Ölçüm yaklaşık 2,5 saniye sürer; bu sırada modül oynatılmamalı:
+Modül gözlüğe takılıdır. Personel gözlüğü kazazedeye takar; göz kapalıysa göz kapağını
+parmağıyla açık tutar ve düğmeye basar. Ölçüm yaklaşık 2,5 saniye sürer; bu sırada gözlük
+oynatılmamalı:
 
 1. Kızılötesi LED'ler yanar (göz kızılötesini görmez, göz bebeği değişmez). Yarım saniye
    kamera ışığa alışır.
@@ -129,9 +132,9 @@ Modül ışıktan önceki çapa ve ışıktan 0,8 saniye sonraki çapa bakar:
 | Normal | daha hızlı | normal |
 
 Modülün yapımı için öneriler (elektronik tarafıyla kesinleşecek):
-- **Lastik kapak:** Göze oturan, ışık geçirmeyen bir kapak (ör. dürbün ya da kamera vizörü
-  lastiği). Ortam ışığı göz bebeğini önceden küçültür, küçülme azalır; kapak bunu ve
-  modülün gözden uzaklaşmasını önler.
+- **Işık geçirmez lastik:** Gözlükte kameranın çevresinde göze oturan, ışık geçirmeyen bir
+  lastik (ör. dürbün ya da kamera vizörü lastiği). Ortam ışığı göz bebeğini önceden
+  küçültür, küçülme azalır; lastik bunu ve kameranın gözden uzaklaşmasını önler.
 - **Kameranın odağı:** Gözün durduğu uzaklığa (yaklaşık 3 cm) ayarlanır; OV2640'ın merceği
   biraz çevrilerek yapılır.
 - **LED'ler yandan:** Kızılötesi ve beyaz LED'ler kameranın hemen yanına değil, biraz
@@ -141,16 +144,21 @@ Modülün yapımı için öneriler (elektronik tarafıyla kesinleşecek):
 
 ## Merkezin ekranı
 
-Merkezin 7" ekranında üç sayfa var (`merkez/ekran.h`):
+Merkezin 7" ekranında dört sayfa var (`merkez/ekran.h`):
 - **Tablo:** Üstte renklere göre kazazede sayısı, sıradaki kazazede ve sürmekte olan
   ziyaret. Altında kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen,
   nefes, göz tepkisi, son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
-  turuncu yazar (ör. "Bileklik yerinde değil").
+  turuncu yazar (ör. "Bileklik yerinde değil"). Sağ üstte "Yeni olay" düğmesi.
 - **Kazazede:** Bir satıra dokununca açılır. Rengin sebebi (ör. "Kritik: nabız"), değerler,
   yaş grubu, öykü, sensörlerin durumu ve son 30 dakikanın nabız, nefes ve oksijen grafiği
   (dakika kayıtlarından).
 - **QR:** Kazazedenin sayfasındaki "ATT için QR" ya da tablodaki "Olay özeti" düğmesiyle
   açılır. QR'ın metni personel bilekliğindekiyle aynı (`lib/kayit`); dakikada bir yenilenir.
+- **Yeni olay:** "Emin misiniz?" diye sorar, olaydaki kazazede sayısını yazar. "Evet, yeni
+  olay başlat" eski olayı merkezde arşive yazar (`olay_001.bin`, `olay_002.bin`...) ve
+  tabloyu boşaltır. Arşiv yazılamazsa hiçbir şey silinmez, sayfada yazar. Bileklikler
+  kazazedelerden çıkarılmış olmalı. "Vazgeç" tabloya döner. Düğmeler birbirinden uzak:
+  yanlışlıkla iki kez dokunmak yeni olay başlatmaz.
 - **Gizlilik:** 5 dakika dokunulmazsa ekran tabloya döner (personel bilekliğindeki QR da
   5 dakikada kapanır).
 
@@ -177,7 +185,8 @@ Merkezin programı PlatformIO ile değil, Raspberry Pi'nin kendisinde derlenir:
    Göz modülü CP2102 ile bağlanır, GPIO 0 GND'ye bağlıyken kart açılır:
    `pio run -e goz -t upload`. Sonra GPIO 0 ayrılır, kart yeniden açılır.
 4. Ölçümleri görmek için: `pio device monitor`. Bileklik saniyede bir nabzı, sinyal
-   kalitesini, temas ve kıpırdama durumunu, kanülün sıcaklığını ve ağa bağlı olup olmadığını
+   kalitesini, temas ve kıpırdama durumunu, kanüldeki iki termistörün (burun, ağız) takılı
+   olup olmadığını ve sıcaklığını, ağa bağlı olup olmadığını
    yazar. Nabız sensörü ya da ADS1115 bulunamazsa açılışta yazar.
 
 Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
@@ -185,6 +194,9 @@ Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
   izlenir, ikisinin arasına konur.
 - `lib/sensor/ntc.h` → `enAzSalinim`: kanül takılıyken nefes yokkenki sıcaklık oynaması
   izlenir; bu değer ondan büyük kalmalı.
+- İki termistör mankende birlikte denenir: merkezdeki nefes hızı verilen nefes sayısıyla aynı
+  olmalı, iki katı değil. Burun ve ağız aynı nefesi 0,6 saniyeden daha arayla görürse nefes
+  iki kez sayılır; o zaman `lib/sensor/kanul.h` → `enKisaAralikMs` büyütülür.
 - Göz modülü, `goz/main.cpp`:
   - `kPikselMm`: modül bir cetvele, gözün duracağı yere tutulur; seri ekrandan değil,
     çekilen resimden 1 mm'nin kaç piksel olduğu sayılır. Yanlışsa hız yanlış çıkar.
@@ -212,9 +224,10 @@ Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
 | D10 | 9 | Ekran SDA (SPI veri) |
 
 - Ekranın BLK (arka ışık) ucu 3V3'e bağlanır.
-- ADS1115: ADDR ucu GND'ye (adres 0x48). Termistör A0'a: 3V3 → 10K → A0 → termistör → GND.
-  A0 ile GND arasına 100 nF. Jak boşken A0 3,3 V'a çıkar; bileklik bundan "kanül takılı değil"
-  anlar.
+- ADS1115: ADDR ucu GND'ye (adres 0x48). Burundaki termistör A0'a, ağızdaki A1'e; ikisi de
+  aynı biçimde: 3V3 → 10K → A0 (A1) → termistör → GND. A0 ve A1 ile GND arasına birer
+  100 nF. Termistör takılı değilken girişi 3,3 V'a çıkar; iki giriş de 3,3 V'taysa bileklik
+  "kanül takılı değil" der.
 - MAX30102'nin adresi 0x57; I²C 3,3 V seviyesinde (listedeki not).
 - D6 açılışta birkaç milisaniye veri yazar; LED'ler açılışta bir an yanıp sönebilir, zararsız.
 

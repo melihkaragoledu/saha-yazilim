@@ -13,10 +13,13 @@
 //   - Sayfalar:
 //       Bekle  gidilecek kazazede yok; sıradaki göz ölçümüne kalan süre.
 //       Git    "H-03'e git" ve nedeni. O kazazedenin bilekliği yanıp söner.
-//       Soru   ziyaret: çantadaki ziyaretin ekranı (akis.h), günlük dille.
-//       Uyari  ziyaret sürerken başka bir kazazede kırmızıya döndü: "Git" ziyareti bırakır
+//       Soru   ziyaret: çantadaki ziyaretin ekranı (akis.h), günlük dille. Yaş sorusundan
+//              sonraki ekranlarda "Yaş grubu" düğmesi: yanlış seçilen yaş grubu düzeltilir.
+//       Uyari  ziyaret sürerken başka bir kazazede kırmızıya döndü ya da kırmızıda nefesi
+//              geri geldi (sira.h, acilGit): "Git" ziyareti bırakır
 //              (o ana kadar girilenler kayda yazılır), "Kal" ziyarete döner.
-//       Menu   öykü, ATT için QR; ziyarette "ziyareti bitir", ziyaret yokken test modu.
+//       Menu   kazazedenin numarası ("Kaz. No: H-03") ve öyküsü, ATT için QR; ziyarette
+//              "ziyareti bitir", ziyaret yokken test modu.
 //       Oyku   son ziyaretin kazazedesinin öyküsü: düşme, yanık...
 //       Qr     ATT için QR: önce olay özeti, "Sonraki" ile her kazazede. Dakikada bir
 //              yenilenir (danışman: dinamik QR). Gizlilik için 5 dakika düğmeye
@@ -134,7 +137,7 @@ class KolUnitesi {
  private:
   // Personelin düğmeyle yaptığı işler. "Tamam" (öykü) "Geri" ile aynı işi yapar.
   enum class Is {
-    Menu, Geri, Bakilmamis, Yetiskin, Cocuk, Bebek, MaskeYok, Bitir, Git, Kal,
+    Menu, Geri, Bakilmamis, Yetiskin, Cocuk, Bebek, YasSor, Bitir, Git, Kal,
     Oyku, Isaretle, OykuSonraki, Qr, QrSonraki, Kapat, Test, TestSonraki, Sifirla
   };
 

@@ -52,9 +52,8 @@ Senaryo deprem() {
     v.push_back(k);
   }
 
-  // Çocuk: maske istemiyor.
+  // Çocuk: korkmuş, nabzı hızlı ama çocuk için normal.
   v.push_back(kazazede("korkmuş çocuk", Yas::Cocuk, fizyoloji(28, 120, 98)));
-  v.back().maskeTakilabilir = false;
 
   // Bebek: nefesi dakikada 52, kritik: kırmızı.
   v.push_back(kazazede("bebek", Yas::Bebek, fizyoloji(52, 160, 95)));
@@ -69,9 +68,7 @@ Senaryo deprem() {
   {
     SanalKazazede k = kazazede("göğsü ezilmiş", Yas::Yetiskin, fizyoloji(24, 108, 94));
     k.degis(dakika(18), dakika(18), fizyoloji(0, 108, 94));
-    Fizyoloji yasamBelirtisiYok = fizyoloji(0, 0, 94, GozTepkisi::Yok);
-    yasamBelirtisiYok.gozHareket = 0;  // maske de göz hareketi görmez
-    k.degis(dakika(21), dakika(21), yasamBelirtisiYok);
+    k.degis(dakika(21), dakika(21), fizyoloji(0, 0, 94, GozTepkisi::Yok));
     k.oyku = oyku(Oyku::Enkaz);
     v.push_back(k);
   }
@@ -92,9 +89,9 @@ Senaryo okul() {
   s.ad = "okul";
   s.tarif = "Okul: bayılan öğrenci, ATT 12. dakikada.";
   s.ayar.attMs = dakika(12);
-  // Nabzı yavaş (sarı); 2. dakikadan 8. dakikaya düzelir (yeşil).
+  // Nabzı yavaş (sarı); 7. dakikadan 9. dakikaya düzelir (yeşil).
   SanalKazazede k = kazazede("bayılan öğrenci", Yas::Yetiskin, fizyoloji(16, 52, 98));
-  k.degis(dakika(2), dakika(8), fizyoloji(16, 84, 98));
+  k.degis(dakika(7), dakika(9), fizyoloji(16, 84, 98));
   k.oyku = oyku(Oyku::Bayilma);
   s.kazazedeler.push_back(k);
   return s;

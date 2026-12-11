@@ -10,18 +10,17 @@
 // 254'te kesilir. Evet/hayır: 1 ya da 0. Seçenekler (yaş grubu, renk...) triyaj.h'deki
 // sıra numarasıyla, ör. renk: 0 yeşil, 1 sarı, 2 kırmızı, 3 mor, 4 belirsiz. Zaman 4 bayt
 // (küçük bayt önce).
-//   Başlık, 14 bayt:
+//   Başlık, 13 bayt:
 //     0     sürüm (kKayitSurumu)
 //     1     yaş grubu seçildi mi
 //     2     ziyaret bitti mi
 //     3     nefes yok görüldü mü
-//     4     maske yok mu
-//     5     yaş grubu
-//     6     göz tepkisi (son ziyaretteki ölçüm)
-//     7     olay öyküsü (öykü değerlerinin toplamı, bkz. akis.h)
-//     8     ziyaret rengi
-//     9-12  son ziyaretin bittiği an (ms)
-//     13    parça sayısı
+//     4     yaş grubu
+//     5     göz tepkisi (son ziyaretteki ölçüm)
+//     6     olay öyküsü (öykü değerlerinin toplamı, bkz. akis.h)
+//     7     ziyaret rengi
+//     8-11  son ziyaretin bittiği an (ms)
+//     12    parça sayısı
 //   Parça: dakikaları birbirini izleyen kayıtlar. Bir açılışta dakikalar boşluksuz
 //   eklendiği için (kesintide boş kayıt girer) her açılış bir parçadır.
 //     0-3   parçanın ilk dakikasının bittiği an (ms); sonrakiler 60'ar saniye arayla
@@ -30,13 +29,10 @@
 //       0   nefes
 //       1   nabız
 //       2   oksijen
-//       3   göz ölçümü
-//       4   hareket görülen göz ölçümü
-//       5   maske sıcaklığının yarısı, onda bir °C (0,2 °C adımla, 0-50,8 °C)
-//       6   nefes yok
-//       7   nabız yok
-//       8   renk
-// 2 saatlik kayıt (120 dakika) 1099 bayt tutar.
+//       3   nefes yok
+//       4   nabız yok
+//       5   renk
+// 2 saatlik kayıt (120 dakika) 738 bayt tutar.
 // Saklanmayanlar: sensörlerin anlık değerleri (açılışta sensörler yeniden okur) ve
 // sürmekte olan dakika (açılışta yeni parça başlar).
 //
@@ -45,9 +41,9 @@
 //   - Olay özeti: kitteki kazazedeler ATT'nin gideceği sırayla, birer satır: kırmızı,
 //     belirsiz, sarı, yeşil, mor; aynı renkte bileklik numarası. START'ta önce kırmızılar
 //     taşınır; belirsizin kırmızıdan sonra gelmesi proje kararı (sıradaki kazazede ile aynı).
-//   - Kazazede: son değerler, göz tepkisi, maskenin göz hareketi ve sıcaklığı, öykü, sensör
-//     sorunları ve son 30 dakikanın yazıyla çizilmiş grafiği (▁▂▃▄▅▆▇█). Grafik, telefonda
-//     uygulama olmadan görülebilsin diye yazıyla; gerçek telefonda denenecek.
+//   - Kazazede: son değerler, göz tepkisi, öykü, sensör sorunları ve son 30 dakikanın
+//     yazıyla çizilmiş grafiği (▁▂▃▄▅▆▇█). Grafik, telefonda uygulama olmadan görülebilsin
+//     diye yazıyla; gerçek telefonda denenecek.
 // QR resmini kol ünitesi çizer (10. adım).
 
 #pragma once
@@ -62,10 +58,11 @@ int kazazedeKodu(int kitNo, int bileklik, char* yazi, int boyut);
 
 // --- Kalıcı bellek ---
 
-constexpr uint8_t kKayitSurumu = 3;  // 1: değerler bitlerle sıkıştırılıyordu; 2: bilinç vardı
-constexpr int kBaslikBayt = 14;
+// 1: değerler bitlerle sıkıştırılıyordu; 2: bilinç vardı; 3: göz maskesi vardı.
+constexpr uint8_t kKayitSurumu = 4;
+constexpr int kBaslikBayt = 13;
 constexpr int kParcaBaslikBayt = 5;
-constexpr int kDakikaBayt = 9;
+constexpr int kDakikaBayt = 6;
 // En kötü durumda her dakika ayrı parçadır.
 constexpr int kKayitEnFazlaBayt = kBaslikBayt + Gecmis::kKapasite * (kParcaBaslikBayt + kDakikaBayt);
 
@@ -97,10 +94,10 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
 // C'nin standart dosya işlevleri (fopen) kullanılır: bilgisayarda diske yazar; ESP32'de
 // LittleFS bağlanınca kalıcı belleğe yazar (ör. "/littlefs/kit.bin"; donanımda denenecek).
 //
-// Saat: çanta ünitesinin saati her açılışta sıfırdan başlar; gerçek saat (RTC) yok. Kapalı
-// kalınan süre bilinemediği için yüklerken kayıttaki zamanlar kaydırılır: kaydın yazıldığı
-// an, yüklemenin anı olur (proje kararı). Yani kapalı kalınan süre sayılmaz; ör. göz
-// ölçümü, kapanmadan önce kalan süre kadar sonra istenir.
+// Saat: merkezin saati her açılışta sıfırdan başlar; gerçek saat (RTC) yok. Kapalı kalınan
+// süre bilinemediği için yüklerken kayıttaki zamanlar kaydırılır: kaydın yazıldığı an,
+// yüklemenin anı olur; dakika kayıtları kaldığı yerden sürer. Göz ise beklemez: yüklenen
+// her kazazedenin göz zamanı hemen gelir (gozHemen, sira.h). İkisi de proje kararı.
 constexpr uint8_t kDosyaSurumu = 1;
 constexpr int kDosyaAdiEnFazla = 64;  // sonuna ".yeni" eklenmiş hâli de sığmalı
 
@@ -111,6 +108,12 @@ bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, cons
 // yüklemenin anı (yeni saatle). Dosya yoksa, bozuksa, başka kitinse, kazazede sayısı
 // farklıysa ya da kit boş değilse false döner, kit'e dokunmaz.
 bool kitYukle(Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char* dosya);
+
+// Yeni olay başlarken eski olayın kaydı silinmez, arşiv dosyasına yazılır (kitKaydet ile).
+// Gerçek saat olmadığı için dosya adında tarih yok, sıra numarası var: olay_001.bin,
+// olay_002.bin... Bu, henüz olmayan ilk adı ad'a yazar. Döner: ad bulundu mu (999'a kadar).
+constexpr int kArsivEnFazla = 999;
+bool arsivAdiBul(char ad[kDosyaAdiEnFazla]);
 
 // --- QR metinleri ---
 
@@ -124,6 +127,5 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
 
 // Bir kazazedenin QR metni. Grafikte son kGrafikDakika dakika gösterilir.
 constexpr int kGrafikDakika = 30;
-constexpr int kGozDakika = 10;  // maskenin göz hareketi özeti son 10 dakikadan
 int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, char* yazi,
                   int boyut);

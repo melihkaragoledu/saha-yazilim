@@ -9,16 +9,22 @@
 //      sarıdan, belirsizden ya da mordan kırmızıya) ya da mor oldu. Mordan kırmızıya dönüş
 //      iyileşmedir ama acildir: yaşam belirtisi geri geldi. Mor olan kazazedede de personel
 //      gözü yeniden ölçer; mor bir önceki ziyaretin göz ölçümüyle verilmiş olabilir.
-//   2. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
-//   3. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
-//   4. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı;
-//      ya da maske yüzden çıktı. Sensör yerinde değilken kötüleşme görülemez.
-//   5. Göz: göz tepkisini yeniden ölçme zamanı geldi. Kırmızıda ve belirsizde 5, sarıda
+//   2. Nefes geri geldi: son ziyaret biterken nefes yoktu, şimdi nefes alıyor. Renk
+//      kırmızı kalır (nefesi bir kez duran kırmızıdır), yani kötüleşme görülmez; ama
+//      mordan kırmızıya dönüş gibi acildir.
+//   3. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
+//   4. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
+//   5. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı.
+//      Sensör yerinde değilken kötüleşme görülemez.
+//   6. Göz: göz tepkisini yeniden ölçme zamanı geldi. Kırmızıda ve belirsizde 5, sarıda
 //      ve yeşilde 15 dakikada bir. Morda yok: sensörler takılı kalır, belirti dönerse renk
-//      kırmızıya döner ve kazazede 1. sebeple öne çıkar.
-// Aynı sebepte önce kırmızı, sonra belirsiz, sarı, yeşil, mor. Gözde aynı renkte en çok
-// geciken önce. Sonra bileklik numarası (H-01 önce). Bir kazazede listede bir kez,
-// en önemli sebebiyle yer alır. Ziyaret her sebepte aynıdır: göz ölçülür, sensörler
+//      kırmızıya döner ve kazazede 1. sebeple öne çıkar. Merkez yeniden açılınca kapalı
+//      kalınan süre bilinmez: yüklenen kazazedelerin (gozHemen) göz zamanı hemen gelir.
+// Kırmızıda 1. ve 2. sebep acildir: personel bilekliği sürmekte olan ziyareti bırakıp
+// gitmeyi önerir (kol.h, Uyari). Aynı sebepte önce kırmızı, sonra belirsiz, sarı, yeşil,
+// mor. Gözde aynı renkte en çok geciken önce (gozHemen'de en uzun süredir bakılmayan önce).
+// Sonra bileklik numarası (H-01 önce). Bir kazazede listede bir kez, en önemli sebebiyle
+// yer alır. Ziyaret her sebepte aynıdır: göz ölçülür, sensörler
 // kontrol edilir; ziyaret bitince sebep kalkar.
 //
 // Kaynaklar ve kararlar:
@@ -27,13 +33,16 @@
 //     kazazede göz ölçümünden önce gelir.
 //   - Triyaj dinamiktir; durum değişince renk değişir, ör. sarı kırmızıya döner
 //     (StatPearls, "EMS Mass Casualty Triage"): kötüleşen kazazede öne alınır. Bakılmamış
-//     kazazededen de önce alınması öneri; danışman onaylayacak.
+//     kazazededen de önce alınması proje kararı (8 Aralık 2026).
 //   - Süreler ATT eğitim standardından: durumu ağır olan 5, sabit olan 15 dakikada bir
 //     (JEMS, "Trend Alert"). Belirsizin 5 dakika olması proje kararı: bilgisi eksik
 //     kazazede ağır sayılır.
-//   - Morda göz zamanı olmaması proje kararı (10 Aralık 2026; danışman onaylayacak):
-//     personelin zamanı yaşam belirtisi olan kazazedelere kalır, sensörler mor kazazedeyi
-//     izlemeye devam eder.
+//   - Morda göz zamanı olmaması proje kararı (10 Aralık 2026; 11 Aralık'ta kaldı: proje
+//     raporunda mor kazazedeye yeniden gitme kuralı yok): personelin zamanı yaşam belirtisi
+//     olan kazazedelere kalır, sensörler mor kazazedeyi izlemeye devam eder.
+//   - Yeniden açılınca göz zamanının hemen gelmesi proje kararı (11 Aralık 2026): gerçek
+//     saat (RTC) yok, merkez ne kadar kapalı kaldığını bilemez; en kötüsü varsayılır.
+//   - Nefesi geri gelene hemen gidilmesi proje kararı (11 Aralık 2026).
 
 #pragma once
 
@@ -41,7 +50,7 @@
 
 #include "akis.h"
 
-enum class Sebep { Kotulesti, IlkBakis, YeniKazazede, Sensor, Goz };
+enum class Sebep { Kotulesti, NefesDondu, IlkBakis, YeniKazazede, Sensor, Goz };
 
 struct SiraOgesi {
   int kazazede = -1;           // kazazedeler dizisindeki yeri (0 = H-01); YeniKazazede'de -1
@@ -71,6 +80,14 @@ int32_t kalanSureMs(const Kazazede kazazedeler[], int adet, uint32_t simdiMs,
 
 // Renk son ziyaretten beri kötüleşti mi?
 bool kotulesti(Renk simdi, Renk onceki);
+
+// Personel sürmekte olan ziyareti bırakıp bu kazazedeye gitmeli mi? Kırmızıya döndü ya da
+// kırmızıda nefesi geri geldi. Burada yazılı: personel bilekliğinin kodu (lib/kol) yalnız
+// buna bakar, sira.cpp'siz de derlenir.
+inline bool acilGit(Sebep s, Renk r) {
+  if (r != Renk::Kirmizi) return false;
+  return s == Sebep::Kotulesti || s == Sebep::NefesDondu;
+}
 
 // Önce gidilecek renk küçük sayı alır: kırmızı 0, belirsiz 1, sarı 2, yeşil 3, mor 4. Sıra
 // ve QR'daki ATT sırası bunu kullanır. START'ta da yaşam belirtisi olmayan en sondadır.

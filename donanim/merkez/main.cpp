@@ -1,7 +1,8 @@
 // Merkezin programı (Raspberry Pi 5, 7" dokunmatik ekran). Kurulumu: KURULUM.md.
 //
 // Eskiden "çanta ünitesi" denen iş burada: cihazlardan gelen mesajlar (merkez.h), renk ve
-// sıra kararı (lib/haber/canta.h), kalıcı kayıt (dakikada bir kit.bin), ekran (ekran.h).
+// sıra kararı (lib/haber/canta.h), kalıcı kayıt (dakikada bir kit.bin; yeni olayda eski
+// olay olay_001.bin, olay_002.bin... olarak saklanır), ekran (ekran.h).
 //
 // Çalıştırma: ./merkez [normal yazı tipi] [kalın yazı tipi]
 // Yazı tipi verilmezse Raspberry Pi'deki DejaVu yazı tipleri kullanılır. ESC ile çıkılır.
@@ -24,6 +25,22 @@ namespace {
 const char* kKayitDosyasi = "kit.bin";
 
 Canta canta(kKitNo);
+
+// Ekranda "Yeni olay" onaylandı. Eski olay silinmez: önce arşiv dosyasına yazılır
+// (olay_001.bin, olay_002.bin...), sonra kit boşalır ve boş kit kit.bin'e yazılır. Arşiv
+// yazılamazsa hiçbir şey silinmez, sayfada hata yazılır.
+void yeniOlayBaslat(EkranSecimi& secim, uint32_t simdi) {
+  char ad[kDosyaAdiEnFazla];
+  if (!arsivAdiBul(ad) || !canta.kaydet(simdi, ad)) {
+    secim.arsivHatasi = true;
+    std::printf("Arşiv yazılamadı: yeni olay başlamadı.\n");
+    return;
+  }
+  canta.yeniOlay();
+  if (!canta.kaydet(simdi, kKayitDosyasi)) std::printf("Kayıt yazılamadı!\n");
+  secim.sayfa = MerkezSayfasi::Tablo;
+  std::printf("Eski olay arşive yazıldı: %s\n", ad);
+}
 
 }  // namespace
 
@@ -78,6 +95,10 @@ int main(int argc, char* argv[]) {
       // Dokunmatik ekrana dokunmak da fare tıklaması olarak gelir.
       if (olay.type == SDL_MOUSEBUTTONDOWN) {
         dokunuldu(secim, canta, olay.button.x, olay.button.y, simdi);
+        if (secim.yeniOlay) {
+          secim.yeniOlay = false;
+          yeniOlayBaslat(secim, simdi);
+        }
         ciz = true;
       }
       olayVar = SDL_PollEvent(&olay) == 1;

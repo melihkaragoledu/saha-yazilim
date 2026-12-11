@@ -31,7 +31,7 @@ uint8_t evetHayir(bool b) {
 
 // Bir dakikanın baytları bozuk değil mi: evet/hayır 0 ya da 1, renk 0-4.
 bool dakikaGecerli(const uint8_t p[kDakikaBayt]) {
-  return p[6] <= 1 && p[7] <= 1 && p[8] <= static_cast<int>(Renk::Belirsiz);
+  return p[3] <= 1 && p[4] <= 1 && p[5] <= static_cast<int>(Renk::Belirsiz);
 }
 
 // 4 baytlık sayı (zaman): 256'lık basamaklar, küçük basamak önce (ör. 300 = 44 + 1 × 256).
@@ -114,6 +114,7 @@ const char* adimAdi(Adim a) {
   switch (a) {
     case Adim::Solunum: return "nefes";
     case Adim::SolunumHizi: return "nefes hızı";
+    case Adim::SolunumDuzeni: return "nefes düzeni";
     case Adim::Dolasim: return "nabız";
     case Adim::Goz: return "göz tepkisi";
     default: return "-";
@@ -230,16 +231,9 @@ void dakikaPaketle(const DakikaKaydi& d, uint8_t p[kDakikaBayt]) {
   p[0] = bayt(d.nefes);
   p[1] = bayt(d.nabiz);
   p[2] = bayt(d.spo2);
-  p[3] = bayt(d.gozOlcum);
-  p[4] = bayt(d.gozHareket);
-  if (d.sicaklik < 0) {
-    p[5] = 255;  // yok
-  } else {
-    p[5] = bayt((d.sicaklik + 1) / 2);  // yarısı, yuvarlanarak
-  }
-  p[6] = evetHayir(d.nefesYok);
-  p[7] = evetHayir(d.nabizYok);
-  p[8] = static_cast<uint8_t>(d.renk);
+  p[3] = evetHayir(d.nefesYok);
+  p[4] = evetHayir(d.nabizYok);
+  p[5] = static_cast<uint8_t>(d.renk);
 }
 
 DakikaKaydi dakikaCoz(const uint8_t p[kDakikaBayt], uint32_t bitisMs) {
@@ -248,16 +242,9 @@ DakikaKaydi dakikaCoz(const uint8_t p[kDakikaBayt], uint32_t bitisMs) {
   d.nefes = deger(p[0]);
   d.nabiz = deger(p[1]);
   d.spo2 = deger(p[2]);
-  d.gozOlcum = deger(p[3]);
-  d.gozHareket = deger(p[4]);
-  if (p[5] == 255) {
-    d.sicaklik = -1;  // yok
-  } else {
-    d.sicaklik = p[5] * 2;
-  }
-  d.nefesYok = p[6] == 1;
-  d.nabizYok = p[7] == 1;
-  d.renk = static_cast<Renk>(p[8]);
+  d.nefesYok = p[3] == 1;
+  d.nabizYok = p[4] == 1;
+  d.renk = static_cast<Renk>(p[5]);
   return d;
 }
 
@@ -275,13 +262,12 @@ int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut) {
   veri[1] = evetHayir(k.turSecildi);
   veri[2] = evetHayir(k.olculdu);
   veri[3] = evetHayir(k.nefesYokGoruldu);
-  veri[4] = evetHayir(k.maskeYok);
-  veri[5] = static_cast<uint8_t>(b.yas);
-  veri[6] = static_cast<uint8_t>(b.gozTepkisi);
-  veri[7] = k.oyku;
-  veri[8] = static_cast<uint8_t>(k.ziyaretRengi);
-  yaz32(veri + 9, k.sonZiyaretMs);
-  veri[13] = parca;
+  veri[4] = static_cast<uint8_t>(b.yas);
+  veri[5] = static_cast<uint8_t>(b.gozTepkisi);
+  veri[6] = k.oyku;
+  veri[7] = static_cast<uint8_t>(k.ziyaretRengi);
+  yaz32(veri + 8, k.sonZiyaretMs);
+  veri[12] = parca;
 
   int yer = kBaslikBayt;  // sıradaki baytın yeri
   int adetYeri = 0;       // sürmekte olan parçanın dakika sayısının yeri
@@ -303,16 +289,16 @@ int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut) {
 bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirMs) {
   if (uzunluk < kBaslikBayt || veri[0] != kKayitSurumu || k.gecmis.adet() != 0) return false;
   // Her bayt kendi aralığında olmalı.
-  for (int i = 1; i <= 4; ++i) {
+  for (int i = 1; i <= 3; ++i) {
     if (veri[i] > 1) return false;  // evet/hayır
   }
-  if (veri[5] > static_cast<int>(Yas::Bebek) || veri[6] > static_cast<int>(GozTepkisi::Yok) ||
-      veri[7] > kOykuEnFazla || veri[8] > static_cast<int>(Renk::Belirsiz)) {
+  if (veri[4] > static_cast<int>(Yas::Bebek) || veri[5] > static_cast<int>(GozTepkisi::Yok) ||
+      veri[6] > kOykuEnFazla || veri[7] > static_cast<int>(Renk::Belirsiz)) {
     return false;
   }
 
   // Önce parçalar denetlenir: veri bozuksa k'ye dokunulmaz.
-  const int parca = veri[13];
+  const int parca = veri[12];
   int yer = kBaslikBayt;
   int toplam = 0;
   for (int i = 0; i < parca; ++i) {
@@ -332,12 +318,11 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
   k.turSecildi = veri[1] == 1;
   k.olculdu = veri[2] == 1;
   k.nefesYokGoruldu = veri[3] == 1;
-  k.maskeYok = veri[4] == 1;
-  k.bulgular.yas = static_cast<Yas>(veri[5]);
-  k.bulgular.gozTepkisi = static_cast<GozTepkisi>(veri[6]);
-  k.oyku = veri[7];
-  k.ziyaretRengi = static_cast<Renk>(veri[8]);
-  k.sonZiyaretMs = oku32(veri + 9) + kaydirMs;
+  k.bulgular.yas = static_cast<Yas>(veri[4]);
+  k.bulgular.gozTepkisi = static_cast<GozTepkisi>(veri[5]);
+  k.oyku = veri[6];
+  k.ziyaretRengi = static_cast<Renk>(veri[7]);
+  k.sonZiyaretMs = oku32(veri + 8) + kaydirMs;
 
   yer = kBaslikBayt;
   for (int i = 0; i < parca; ++i) {
@@ -399,7 +384,10 @@ bool dosyaOku(const char* ad, Kazazede kit[], int adet, int kitNo, uint32_t simd
     tamam = tamam && n <= kKayitEnFazlaBayt && dosyadanOku(f, veri, n, toplam);
     deneme = Kazazede();
     tamam = tamam && kazazedeCoz(veri, n, deneme);
-    if (tamam && yukle) tamam = kazazedeCoz(veri, n, kit[i], kaydirMs);
+    if (tamam && yukle) {
+      tamam = kazazedeCoz(veri, n, kit[i], kaydirMs);
+      kit[i].gozHemen = true;  // kapalı kalınan süre bilinmez (bkz. kayit.h, "Saat")
+    }
   }
   uint8_t son[2] = {};
   uint32_t bos = 0;
@@ -441,6 +429,16 @@ bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, cons
   // Yeni dosya tamam: eskinin yerine konur. Arada elektrik kesilirse okuma ".yeni"yi bulur.
   std::remove(dosya);
   return std::rename(yeni, dosya) == 0;
+}
+
+bool arsivAdiBul(char ad[kDosyaAdiEnFazla]) {
+  for (int i = 1; i <= kArsivEnFazla; ++i) {
+    std::snprintf(ad, kDosyaAdiEnFazla, "olay_%03d.bin", i);
+    FILE* f = std::fopen(ad, "rb");
+    if (f == nullptr) return true;  // bu adla dosya yok
+    std::fclose(f);
+  }
+  return false;
 }
 
 bool kitYukle(Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char* dosya) {
@@ -568,27 +566,6 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
   }
 
   const Gecmis& g = k.gecmis;
-  if (k.maskeYok) {
-    y.ekle("Göz hareketi: maske yok\n");
-  } else {
-    int olcum = 0;
-    int hareket = 0;
-    int bas = 0;  // son kGozDakika dakika
-    if (g.adet() > kGozDakika) bas = g.adet() - kGozDakika;
-    for (int i = bas; i < g.adet(); ++i) {
-      olcum += g.kayit(i).gozOlcum;
-      hareket += g.kayit(i).gozHareket;
-    }
-    if (olcum > 0) {
-      y.ekle("Göz hareketi (son %d dk): %d ölçüm, hareket görülen %d\n", kGozDakika, olcum,
-             hareket);
-    } else {
-      y.ekle("Göz hareketi: ölçüm yok\n");
-    }
-  }
-  const int sicaklik = k.maske.sicaklik(simdiMs);
-  if (sicaklik >= 0) y.ekle("Maske sıcaklığı %d,%d °C (deri)\n", sicaklik / 10, sicaklik % 10);
-
   if (k.oyku != 0) {
     y.ekle("Öykü:");
     bool ilk = true;
@@ -604,10 +581,7 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
   // Yerinde olmayan sensörler: değerleri eski olabilir.
   const char* bileklikSorunu = sorunAdi(k.bileklik.durum(simdiMs));
   const char* solunumSorunu = sorunAdi(k.solunum.durum(simdiMs));
-  const SensorDurumu maskeDurumu = k.maske.durum(simdiMs);
-  const char* maskeSorunu = nullptr;  // takılmamış maske sorun sayılmaz
-  if (maskeDurumu != SensorDurumu::BagliDegil) maskeSorunu = sorunAdi(maskeDurumu);
-  if (bileklikSorunu || solunumSorunu || maskeSorunu) {
+  if (bileklikSorunu || solunumSorunu) {
     y.ekle("Sensör:");
     bool ilk = true;
     if (bileklikSorunu) {
@@ -617,11 +591,6 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
     if (solunumSorunu) {
       if (!ilk) y.ekle(",");
       y.ekle(" solunum %s", solunumSorunu);
-      ilk = false;
-    }
-    if (maskeSorunu) {
-      if (!ilk) y.ekle(",");
-      y.ekle(" maske %s", maskeSorunu);
     }
     y.ekle("\n");
   }

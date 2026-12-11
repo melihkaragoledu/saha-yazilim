@@ -19,8 +19,10 @@ void sensorleriOku(const Kazazede& k, uint32_t simdiMs, Bulgular& b) {
   if (nefes != Cevap::Bilinmiyor) b.nefesAliyor = nefes;
   if (nefes == Cevap::Hayir) {
     b.solunumHizi = -1;  // nefes yoksa eski nefes hızı kalmamalı
+    b.nefesDuzensiz = false;
   } else if (k.solunum.solunumHizi() >= 0) {
     b.solunumHizi = k.solunum.solunumHizi();
+    b.nefesDuzensiz = k.solunum.duzensiz();
   }
 }
 
@@ -54,6 +56,9 @@ void renkFiltrele(Kazazede& k, uint32_t simdiMs) {
   }
   const Bulgular b = anlikBulgular(k, simdiMs);
   const Karar ham = triyaj(b);
+  // Kabul edilmiş renk yok (merkez yeniden açıldı): belirsiz kabul edilmez, sensörlerden
+  // gelen ilk bilinen renk beklemeden kabul edilir.
+  if (!f.var && ham.renk == Renk::Belirsiz) return;
   if (!f.var || acilMi(b) || ham.renk == f.kabul.renk) {
     f.var = true;
     f.kabul = ham;
@@ -79,10 +84,6 @@ void dakikaBaslat(DakikaToplami& d, uint32_t basMs) {
   d.spo2Adet = 0;
   d.nabizYok = false;
   d.nefesYok = false;
-  d.gozOlcum = 0;
-  d.gozHareket = 0;
-  d.sicaklikToplam = 0;
-  d.sicaklikAdet = 0;
 }
 
 // Dakikalar sensörlerden biri ilk okumayı gönderince başlar. Döner: dakikalar sayılıyor mu.
@@ -90,8 +91,7 @@ bool dakikalarBasladi(Kazazede& k, uint32_t simdiMs) {
   DakikaToplami& d = k.dakika;
   if (d.basladi) return true;
   if (k.bileklik.durum(simdiMs) == SensorDurumu::BagliDegil &&
-      k.solunum.durum(simdiMs) == SensorDurumu::BagliDegil &&
-      k.maske.durum(simdiMs) == SensorDurumu::BagliDegil) {
+      k.solunum.durum(simdiMs) == SensorDurumu::BagliDegil) {
     return false;
   }
   d.basladi = true;
@@ -108,9 +108,6 @@ DakikaKaydi toplamlardanKayit(const DakikaToplami& d) {
   if (d.spo2Adet > 0) r.spo2 = ortalama(d.spo2Toplam, d.spo2Adet);
   r.nabizYok = d.nabizYok;
   r.nefesYok = d.nefesYok;
-  r.gozOlcum = d.gozOlcum;
-  r.gozHareket = d.gozHareket;
-  if (d.sicaklikAdet > 0) r.sicaklik = ortalama(d.sicaklikToplam, d.sicaklikAdet);
   return r;
 }
 
@@ -130,10 +127,6 @@ void bitenDakikalariKaydet(Kazazede& k, uint32_t simdiMs) {
         if (k.solunum.sonDakika().nefesYok) k.nefesYokGoruldu = true;
       }
       r.renk = kazazedeKarari(k, simdiMs).renk;
-    } else {
-      // Kesinti sırasında biten göz ölçümlerinin hangi dakikaya ait olduğu bilinmiyor.
-      d.gozOlcumGorulen = k.maske.olcumSayisi();
-      d.gozHareketGorulen = k.maske.hareketSayisi();
     }
     k.gecmis.ekle(r);
     dakikaBaslat(d, r.bitisMs);
@@ -157,16 +150,6 @@ void anlikDegerleriEkle(Kazazede& k, uint32_t simdiMs) {
   }
   if (olcuyor(k.solunum.durum(simdiMs)) && k.solunum.nefesAliyor() == Cevap::Hayir) {
     d.nefesYok = true;
-  }
-  // Son çağrıdan beri biten göz ölçümleri.
-  d.gozOlcum += k.maske.olcumSayisi() - d.gozOlcumGorulen;
-  d.gozHareket += k.maske.hareketSayisi() - d.gozHareketGorulen;
-  d.gozOlcumGorulen = k.maske.olcumSayisi();
-  d.gozHareketGorulen = k.maske.hareketSayisi();
-  const int sicaklik = k.maske.sicaklik(simdiMs);
-  if (sicaklik >= 0) {
-    d.sicaklikToplam += sicaklik;
-    ++d.sicaklikAdet;
   }
 }
 
@@ -216,13 +199,14 @@ void Ziyaret::tur(Yas y, uint32_t simdiMs) {
   if (ekran_ != Ekran::Tur) return;
   yeni_.yas = y;
   turSecildi_ = true;
+  yasSoruluyor_ = false;
   ilerle(simdiMs);
 }
 
-void Ziyaret::maskeYok(uint32_t simdiMs) {
-  if (ekran_ != Ekran::MaskeTak) return;
-  maskeYok_ = true;
-  ilerle(simdiMs);
+void Ziyaret::yasSor() {
+  if (ekran_ == Ekran::Bitti) return;
+  yasSoruluyor_ = true;
+  ekran_ = Ekran::Tur;
 }
 
 void Ziyaret::goz(GozTepkisi g, uint32_t simdiMs) {
@@ -251,6 +235,7 @@ Bulgular Ziyaret::anlik(uint32_t simdiMs) const {
   if (olcuyor(k_.solunum.durum(simdiMs))) {
     b.nefesAliyor = k_.solunum.nefesAliyor();
     b.solunumHizi = k_.solunum.solunumHizi();
+    b.nefesDuzensiz = k_.solunum.duzensiz();
   }
   b.nefesDurdu = k_.nefesYokGoruldu;
   return b;
@@ -265,7 +250,7 @@ void Ziyaret::ilerle(uint32_t simdiMs) {
   if (ekran_ == Ekran::Bitti) return;
   kaydaYaz(k_, simdiMs);  // "nefes yok" görüldüyse hemen kayda
 
-  if (!turSecildi_) {
+  if (!turSecildi_ || yasSoruluyor_) {
     ekran_ = Ekran::Tur;
     return;
   }
@@ -285,12 +270,6 @@ void Ziyaret::ilerle(uint32_t simdiMs) {
     return;
   }
 
-  // Göz maskesi gözleri kapattığı için göz ölçümünden sonra takılır.
-  if (!maskeYok_ && !k_.maskeYok && k_.maske.durum(simdiMs) == SensorDurumu::BagliDegil) {
-    ekran_ = Ekran::MaskeTak;
-    return;
-  }
-
   if (renk != Renk::Belirsiz) {
     bitir(simdiMs);
     return;
@@ -307,7 +286,6 @@ void Ziyaret::bitir(uint32_t simdiMs) {
     b.yas = yeni_.yas;
   }
   if (yeni_.gozTepkisi != GozTepkisi::Bilinmiyor) b.gozTepkisi = yeni_.gozTepkisi;
-  if (maskeYok_) k_.maskeYok = true;
 
   // Personel kazazedeyi bu renkle gördü; sıradaki kötüleşme buna göre. Göz ölçümü
   // beklemez: renk titremesi önlemi bu renkten baştan başlar.
@@ -318,7 +296,9 @@ void Ziyaret::bitir(uint32_t simdiMs) {
   k_.renkFiltresi.kabul = karar;
   k_.renkFiltresi.farkli = false;
 
+  k_.ziyaretteNefesYok = b.nefesAliyor == Cevap::Hayir;
   k_.olculdu = true;
   k_.sonZiyaretMs = simdiMs;
+  k_.gozHemen = false;
   ekran_ = Ekran::Bitti;
 }

@@ -3,8 +3,11 @@
 // Ne yapar:
 //   - Nabız sensöründen (MAX30102) saniyede 50 ölçüm alır. Saniyede bir nabzı, oksijeni ve
 //     sinyalin kalitesini bulur (lib/sensor/ppg.h), merkeze gönderir.
-//   - Kanüldeki termistörün gerilimini (ADS1115) saniyede 20 kez okur. Her nefeste ve
-//     saniyede bir merkeze gönderir (lib/sensor/ntc.h).
+//   - Kanüldeki iki termistörün gerilimini (ADS1115) saniyede 20 kez okur: burundaki A0'da,
+//     ağızdaki A1'de (elektronik ekibinin kararı, 11 Aralık 2026). Hangisi nefes bulursa
+//     merkeze gönderilir; saniyede bir de "takılı mı" gider (lib/sensor/ntc.h). Ağzından
+//     nefes alan kazazede böylece "nefes yok" görünmez. İkisi aynı nefesi bulursa merkez
+//     tek nefes sayar: 0,6 saniyeden yakın iki nefes bir nefestir (lib/sensor/kanul.h).
 //   - Düğmeye basılınca merkeze "düğme" mesajı gönderir: bu kazazedenin ziyareti başlar.
 //     Motor kısa titrer; personel basıldığını anlar.
 //   - Merkezden saniyede bir gelen rengi ve değerleri ekranda, rengi LED'lerde gösterir.
@@ -40,7 +43,8 @@ bool nabizSensoruVar = false;
 bool adcVar = false;
 
 Ppg ppg;
-NtcNefes ntc;
+NtcNefes burun;  // A0: burundaki termistör
+NtcNefes agiz;   // A1: ağızdaki termistör
 BileklikIsigi isik;
 
 // Merkezden gelen son durum.
@@ -71,14 +75,23 @@ void nabizSensorunuOku() {
   }
 }
 
-void termistoruOku(uint32_t simdi) {
+// Kanül takılı: iki termistörden en az biri takılı.
+bool kanulTakili() { return burun.takili() || agiz.takili(); }
+
+void termistorleriOku(uint32_t simdi) {
   if (simdi - ntcMs < 50) return;  // saniyede 20 kez
   ntcMs = simdi;
-  float gerilim = 3.3f;  // ADS1115 yoksa jak boş sayılır
-  if (adcVar) gerilim = adc.computeVolts(adc.readADC_SingleEnded(0));
-  if (ntc.ornekEkle(gerilim)) {  // bir nefes bitti
+  float burunGerilimi = 3.3f;  // ADS1115 yoksa jaklar boş sayılır
+  float agizGerilimi = 3.3f;
+  if (adcVar) {
+    burunGerilimi = adc.computeVolts(adc.readADC_SingleEnded(0));
+    agizGerilimi = adc.computeVolts(adc.readADC_SingleEnded(1));
+  }
+  const bool burundaNefes = burun.ornekEkle(burunGerilimi);
+  const bool agizdaNefes = agiz.ornekEkle(agizGerilimi);
+  if (burundaNefes || agizdaNefes) {  // bir nefes bitti
     KanulOkuma k;
-    k.takili = ntc.takili();
+    k.takili = kanulTakili();
     k.nefes = true;
     merkezeGonder(mesaj, solunumMesaji(kKitNo, kKazazedeNo, k, mesaj));
   }
@@ -173,11 +186,11 @@ void ekraniCiz(uint32_t simdi) {
   satirYaz(2, s);
 
   // Sensörler: personel takarken neyin eksik olduğunu görür.
-  if (!sonOkuma.temas && !ntc.takili()) {
+  if (!sonOkuma.temas && !kanulTakili()) {
     satirYaz(3, "Sensör ve kanül yok");
   } else if (!sonOkuma.temas) {
     satirYaz(3, "Sensör değmiyor");
-  } else if (!ntc.takili()) {
+  } else if (!kanulTakili()) {
     satirYaz(3, "Kanül takılı değil");
   } else if (sonOkuma.kipirdama) {
     satirYaz(3, "Sinyal bekleniyor");
@@ -200,15 +213,17 @@ void saniyedeBir(uint32_t simdi) {
   sonOkuma = ppg.okuma();
   merkezeGonder(mesaj, bileklikMesaji(kKitNo, kKazazedeNo, sonOkuma, mesaj));
   KanulOkuma k;  // nefes yok, yalnız "takılı mı"
-  k.takili = ntc.takili();
+  k.takili = kanulTakili();
   merkezeGonder(mesaj, solunumMesaji(kKitNo, kKazazedeNo, k, mesaj));
 
   ekraniCiz(simdi);
 
   // Bilgisayara bağlıyken ölçümler izlenebilir (pio device monitor).
-  Serial.printf("nabız %d kalite %d temas %d kıpırdama %d spo2 %d | kanül %d %.2f °C | ağ %d\n",
+  Serial.printf("nabız %d kalite %d temas %d kıpırdama %d spo2 %d | burun %d %.2f °C "
+                "ağız %d %.2f °C | ağ %d\n",
                 sonOkuma.nabiz, sonOkuma.kalite, sonOkuma.temas, sonOkuma.kipirdama,
-                sonOkuma.spo2, ntc.takili(), ntc.sicaklik(), agaBagli());
+                sonOkuma.spo2, burun.takili(), burun.sicaklik(), agiz.takili(),
+                agiz.sicaklik(), agaBagli());
 }
 
 }  // namespace
@@ -241,7 +256,7 @@ void setup() {
 void loop() {
   const uint32_t simdi = millis();
   nabizSensorunuOku();
-  termistoruOku(simdi);
+  termistorleriOku(simdi);
   mesajlariAl(simdi);
   dugmeyeBak(simdi);
   ledleriGuncelle(simdi);

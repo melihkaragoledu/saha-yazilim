@@ -24,6 +24,12 @@
 //     bir isterse QR dakikada bir yenilenir (danışman: dinamik QR).
 //   - Test modu (mankende deney): kol ünitesi bir kazazedeyi isteyince çanta onun anlık
 //     değerlerini saniyede bir gönderir; kol ünitesi testi bitirince durur.
+//   - Yeni olay: merkezin ekranından, "Emin misiniz?" sorusundan sonra istenir. Kit boşalır:
+//     kazazedeler, ziyaret, sıra, QR ve test modu. Eski olayın kaydı önce arşive yazılır
+//     (kayit.h, arsivAdiBul; donanim/merkez/main.cpp), silinmez.
+//   - Yeniden açılış: kayıt yüklendikten sonraki ilk dakika sıraya sensör sorunu ve göz
+//     zamanı girmez. Bileklikler Wi-Fi'ye yeniden bağlanır, değerler ve renkler yeniden
+//     gelir; sonra göz ölçümleri renk sırasıyla istenir (proje kararı, 11 Aralık 2026).
 
 #pragma once
 
@@ -32,6 +38,9 @@
 
 #include "kayit.h"
 #include "mesaj.h"
+
+// Yeniden açılışta beklenen süre.
+constexpr int32_t kAcilisBeklemeMs = 60000;
 
 class Canta {
  public:
@@ -59,9 +68,10 @@ class Canta {
   bool kaydet(uint32_t simdiMs, const char* dosya) const {
     return kitKaydet(kit_, kKitBoyu, kitNo_, simdiMs, dosya);
   }
-  bool yukle(uint32_t simdiMs, const char* dosya) {
-    return kitYukle(kit_, kKitBoyu, kitNo_, simdiMs, dosya);
-  }
+  bool yukle(uint32_t simdiMs, const char* dosya);
+
+  // Yeni olay: kit boşalır. Önce kaydet() ile eski olay arşive yazılmalı.
+  void yeniOlay();
 
   EkranBilgisi ekranBilgisi(uint32_t simdiMs) const;
   // Bir kazazedenin anlık değerleri: bilekliğe ve merkezin ekranına aynı değerler gider.
@@ -95,4 +105,8 @@ class Canta {
   int qrMetinNo_ = 0;    // her yeni metinde bir artar
 
   int testKazazede_ = -1;  // test modunda değerleri gönderilen kazazede; -1 = test yok
+
+  // Yeniden açılış: kayıt yüklendi, ilk dakika henüz bitmedi.
+  bool acilisBekleniyor_ = false;
+  uint32_t yuklemeMs_ = 0;
 };

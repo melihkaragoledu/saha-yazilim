@@ -79,9 +79,14 @@ yeniden başlatır.
 - Kazazedelerin kaydı dakikada bir `donanim/merkez/kit.bin` dosyasına yazılır. Program
   kapanıp açılınca (elektrik kesilince de) buradan geri okunur.
 - Pi'nin pilli saati yok: kapalıyken geçen süre bilinmez. Geri okunan kayıtta son bakışın
-  zamanı, kaydın yazıldığı ana göre hesaplanır.
-- **Yeni bir olaya başlamadan önce eski kayıt silinir:**
-  `rm ~/triyaj-yazilim/donanim/merkez/kit.bin`
+  zamanı, kaydın yazıldığı ana göre hesaplanır. Yeniden açılınca mor olmayan her kazazedenin
+  göz ölçümü hemen sıraya girer.
+- **Yeni olay:** Tablonun sağ üstündeki "Yeni olay" düğmesi "Emin misiniz?" diye sorar.
+  "Evet, yeni olay başlat" denince eski olay aynı klasöre arşivlenir (`olay_001.bin`,
+  `olay_002.bin`...), tablo boşalır. Arşiv dosyaları silinmez; gerekirse bir USB belleğe
+  kopyalanır. Arşiv yazılamazsa (ör. SD kart dolu) hiçbir şey silinmez, ekranda yazar.
+- Kayıt dosyasının biçimi 11 Aralık 2026'da değişti (göz maskesi çıktı): eski biçimdeki
+  `kit.bin` açılmaz, kit boş başlar.
 
 ## Sorun olursa
 

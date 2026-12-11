@@ -7,20 +7,19 @@
 //
 // Her kazazedenin kendi bilekliği ve solunum sensörü var. İkisi ilk ziyarette takılır ve
 // ATT gelene kadar sürekli ölçer. Göz tepkisini ise sürekli ölçen bir sensör yok: personel
-// elindeki göz modülünü kazazedenin gözüne tutar, modül sonucu gönderir (donanım listesi,
-// 10 Aralık 2026). Bu yüzden göz her ziyarette yeniden ölçülür. Göz maskesi de takılır;
-// göz hareketi ve sıcaklık rengi etkilemez, kayda girer (maske.h).
+// göz modülünün gözlüğünü kazazedeye takar, göz kapalıysa kapağı elle açar; modül sonucu
+// gönderir (donanım listesi, 10 Aralık 2026; gözlük, 11 Aralık 2026). Bu yüzden göz her
+// ziyarette yeniden ölçülür.
 //
 // Bir ziyaretin ekranları, sırasıyla:
-//   1. Tür: yetişkin / çocuk / bebek. Sadece ilk ziyarette sorulur.
+//   1. Tür: yetişkin / çocuk / bebek. Sadece ilk ziyarette sorulur. Yanlış seçildiyse
+//      personel sonraki ekranlardan birinde (ya da sonraki bir ziyarette) yeniden sordurur;
+//      seçince ziyaret kaldığı yerden sürer.
 //   2. Sensörleri tak: bileklik ve solunum sensörü. İkisinden de okuma gelince ekran
 //      kendiliğinden geçer; sensörler zaten okuma gönderiyorsa hiç gösterilmez.
 //   3. Göz tepkisini ölç: göz modülünden sonuç gelince ekran kendiliğinden geçer.
-//   4. Maskeyi tak: göz maskesi. Gözleri kapattığı için göz ölçümünden sonra takılır.
-//      Maskeden okuma gelince ekran kendiliğinden geçer. Personel "maske yok" derse bu
-//      kazazedeye bir daha sorulmaz. Maske zaten takılıysa gösterilmez.
-//   5. Ölçülüyor: renk için sensör değeri bekleniyor.
-//   6. Bitti: sonuç kazazedenin kaydına yazıldı.
+//   4. Ölçülüyor: renk için sensör değeri bekleniyor.
+//   5. Bitti: sonuç kazazedenin kaydına yazıldı.
 //
 // Göz ölçülünce renk belli ise ziyaret biter. Sensörler sürekli ölçtüğü için tekrar
 // ziyarette de yeni bir sayım beklenmez. İlk ziyarette renk kırmızı çıkarsa (ör. sensör
@@ -39,7 +38,6 @@
 
 #include "bileklik.h"
 #include "kanul.h"
-#include "maske.h"
 #include "triyaj.h"
 
 // Değerler ATT gelene kadar 1 dakikalık pencerelerle kaydedilir (danışman).
@@ -53,9 +51,6 @@ struct DakikaKaydi {
   int16_t spo2 = -1;           // dakikanın ortalama oksijeni; -1 = bilinmiyor
   bool nefesYok = false;       // dakikanın bir anında "nefes yok" vardı
   bool nabizYok = false;       // dakikanın bir anında "nabız yok" vardı
-  int16_t gozOlcum = 0;        // dakikada biten göz ölçümü; 0 = ölçülmedi
-  int16_t gozHareket = 0;      // bunlardan hareket görülenler
-  int16_t sicaklik = -1;       // dakikanın ortalama maske sıcaklığı, onda bir °C; -1 = yok
   Renk renk = Renk::Belirsiz;  // dakikanın sonundaki renk
 };
 
@@ -90,12 +85,6 @@ struct DakikaToplami {
   int spo2Adet = 0;
   bool nabizYok = false;
   bool nefesYok = false;
-  int gozOlcum = 0;
-  int gozHareket = 0;
-  int gozOlcumGorulen = 0;    // maskenin olcumSayisi(), son çağrıda
-  int gozHareketGorulen = 0;  // maskenin hareketSayisi(), son çağrıda
-  long sicaklikToplam = 0;
-  int sicaklikAdet = 0;
 };
 
 // Renk titremesi önlemi. Değer normal sınıra çok yakınsa sensörün küçük oynaması rengi
@@ -121,12 +110,16 @@ struct Kazazede {
   bool nefesYokGoruldu = false;  // bir kez "nefes yok" görüldü: kırmızı kalır
   bool olculdu = false;          // en az bir ziyaret bitti
   uint32_t sonZiyaretMs = 0;     // son ziyaretin bittiği zaman
+  // Merkez yeniden açıldı, kapalı kalınan süre bilinmiyor: göz zamanı hemen gelir (sira.h).
+  // Ziyaret bitince kalkar. Kayda yazılmaz; her yüklemede yeniden konur.
+  bool gozHemen = false;
   // Son ziyaret bittiğindeki renk: sıra, kötüleşmeyi buna göre anlar.
   Renk ziyaretRengi = Renk::Belirsiz;
+  // Son ziyaret biterken nefes yoktu: nefes geri gelirse sıra hemen gönderir (sira.h).
+  // Kayda yazılmaz: merkez yeniden açılınca herkesin göz zamanı zaten hemen gelir.
+  bool ziyaretteNefesYok = false;
   Bileklik bileklik;             // nabız ve oksijen
   Kanul solunum;                 // solunum sensörü
-  Maske maske;                   // göz maskesi: göz hareketi ve sıcaklık
-  bool maskeYok = false;         // personel "maske yok" dedi: maske bir daha sorulmaz
   uint8_t oyku = 0;              // olay öyküsü: öykü değerlerinin toplamı; rengi etkilemez, kayda girer
   Gecmis gecmis;                 // dakika kayıtları
   DakikaToplami dakika;          // sürmekte olan dakika
@@ -162,8 +155,7 @@ inline void oykuYaz(Kazazede& k, Oyku o, bool var) {
 //   - Her dakikanın sonunda dakika kaydını ekler. Dakikalar sensörlerden ilk okuma
 //     gelince başlar. Nabız ve oksijen dakikanın ortalamasıdır (saniyede bir alınan
 //     değerlerin). Nefes, solunum sensörünün bu dakikada biten dakikasından gelir;
-//     iki saat farklı başladığı için bir dakikaya kadar geriden gelebilir. Göz
-//     ölçümleri dakikada biten ölçümlerdir; maske sıcaklığı dakikanın ortalamasıdır.
+//     iki saat farklı başladığı için bir dakikaya kadar geriden gelebilir.
 //   - Çağrılar bir süre kesilirse aradaki dakikalar boş kayıtla girer.
 //   - Renk titremesi önlemini işletir (RenkFiltresi).
 void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs);
@@ -177,7 +169,6 @@ enum class Ekran {
   Tur,        // yetişkin / çocuk / bebek
   SensorTak,  // bilekliği ve solunum sensörünü tak
   GozOlc,     // göz tepkisini göz modülüyle ölç
-  MaskeTak,   // göz maskesini tak (göz ölçümünden sonra)
   Olcuyor,    // sensör değeri bekleniyor
   Bitti
 };
@@ -189,8 +180,10 @@ class Ziyaret {
 
   // Personelin girişleri. Gösterilen ekrana uymayan giriş yok sayılır.
   void tur(Yas y, uint32_t simdiMs);  // Tur ekranında
-  void maskeYok(uint32_t simdiMs);    // MaskeTak ekranında: bu kazazedeye maske yok
   void atla(uint32_t simdiMs);        // her ekranda: ziyareti bitir
+  // Her ekranda: yaş grubu yeniden sorulur (Tur ekranı). Seçilmeden ziyaret biterse eski
+  // seçim kalır.
+  void yasSor();
 
   // Göz modülünün sonucu. Ziyaret sürerken her ekranda alınır: personel gözü sensörleri
   // takmadan önce de ölçebilir. Bilinmiyor (modül ölçemedi) yok sayılır.
@@ -214,7 +207,7 @@ class Ziyaret {
   Kazazede& k_;
   bool ilk_;
   bool turSecildi_;
+  bool yasSoruluyor_ = false;  // yaş grubu yeniden soruluyor
   Bulgular yeni_;  // bu ziyarette girilenler: yaş grubu ve göz tepkisi
-  bool maskeYok_ = false;  // bu ziyarette "maske yok" dendi
   Ekran ekran_ = Ekran::Tur;
 };

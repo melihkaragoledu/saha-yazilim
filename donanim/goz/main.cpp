@@ -1,6 +1,7 @@
 // Göz modülünün yazılımı (ESP32-CAM, AI-Thinker).
 //
-// Personel modülü kazazedenin gözüne tutar (lastik kapak göze oturur) ve düğmeye basar:
+// Modül bir gözlüğün içindedir. Personel gözlüğü kazazedeye takar (lastik kapak göze
+// oturur), göz kapalıysa kapağı elle açar ve düğmeye basar:
 //   1. Kızılötesi LED'ler yanar. Göz kızılötesini görmez, göz bebeği değişmez.
 //   2. Yarım saniye kamera ışığa alışır, resimler atılır.
 //   3. 1 saniye ışıksız resim çekilir (göz bebeğinin ilk çapı).

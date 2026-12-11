@@ -9,6 +9,13 @@ int dakikada(int nefes, int32_t sureMs) {
   return static_cast<int>((nefes * 60000L + sureMs / 2) / sureMs);
 }
 
+// Pencerede en uzun ara, ortalama aranın (pencere / nefes) kat katından uzunsa düzensiz.
+bool duzensizMi(int nefes, int32_t enUzunAraMs, const KanulAyarlari& ayar) {
+  if (nefes < ayar.duzensizEnAzNefes) return false;
+  const int32_t ortalamaAra = ayar.pencereMs / nefes;
+  return enUzunAraMs > ayar.duzensizKat * ortalamaAra;
+}
+
 }  // namespace
 
 Kanul::Kanul(const KanulAyarlari& ayar) : ayar_(ayar) {}
@@ -26,6 +33,8 @@ void Kanul::oturumBaslat(uint32_t zamanMs) {
   nefesGoruldu_ = false;
   apne_ = false;
   hiz_ = -1;
+  pencereEnUzunAra_ = 0;
+  duzensiz_ = false;
 }
 
 void Kanul::ekle(const KanulOkuma& o) {
@@ -53,16 +62,24 @@ void Kanul::pencereyiKapat(uint32_t t) {
   sonDakika_.bitisMs = pencereBasMs_ + static_cast<uint32_t>(ayar_.pencereMs);
   sonDakika_.nefes = dakikada(pencereNefes_, ayar_.pencereMs);
   sonDakika_.nefesYok = pencereNefesYok_;
+  sonDakika_.duzensiz = duzensizMi(pencereNefes_, pencereEnUzunAra_, ayar_);
   ++dakikaSayisi_;
-  if (!apne_) hiz_ = sonDakika_.nefes;
+  if (!apne_) {
+    hiz_ = sonDakika_.nefes;
+    duzensiz_ = sonDakika_.duzensiz;
+  }
   pencereBasMs_ = sonDakika_.bitisMs;
   pencereNefes_ = 0;
+  pencereEnUzunAra_ = 0;
   pencereNefesYok_ = apne_;  // "nefes yok" sürüyorsa yeni pencerede de görülmüş olur
 }
 
 // Sensör bir nefes algıladı. Bir öncekine enKisaAralikMs'den yakın nefes sayılmaz (gürültü).
 void Kanul::nefesSay(uint32_t t) {
   if (oturumNefes_ > 0 && farkMs(t, sonNefesMs_) < ayar_.enKisaAralikMs) return;
+  if (oturumNefes_ > 0 && farkMs(t, sonNefesMs_) > pencereEnUzunAra_) {
+    pencereEnUzunAra_ = farkMs(t, sonNefesMs_);
+  }
   ++oturumNefes_;
   ++pencereNefes_;
   sonNefesMs_ = t;
@@ -82,6 +99,7 @@ void Kanul::nefesYokDenetle(uint32_t t) {
   apneSonrasiNefes_ = 0;
   pencereNefesYok_ = true;
   hiz_ = -1;  // nefes yeniden başlarsa hız sıradaki dakikanın sonunda gelir
+  duzensiz_ = false;
 }
 
 // İlk değer: oturumun ilk 30 saniyesindeki nefesler (ilkOlcumMs, pencereMs'den kısa).
@@ -108,3 +126,5 @@ Cevap Kanul::nefesAliyor() const {
 int Kanul::solunumHizi() const { return hiz_; }
 
 bool Kanul::tamam() const { return apne_ || hiz_ >= 0; }
+
+bool Kanul::duzensiz() const { return duzensiz_; }

@@ -17,6 +17,9 @@ constexpr int kBaslikBoy = 110;    // kazazede ve QR sayfasının üst bandı
 constexpr int kSatirUst = 340;     // tablonun ilk satırı
 constexpr int kSatirBoy = 80;
 constexpr int kAltDugmeUst = 1170;  // alttaki düğme
+constexpr int kYeniOlayX = 530;     // tablonun sağ üstündeki "Yeni olay" düğmesi
+constexpr int kEvetUst = 700;       // "Emin misiniz?" sayfasının "Evet" düğmesi
+constexpr int kEvetBoy = 120;
 
 // Yazı boyları (piksel) ve her boyun normal ve kalın yazı tipi.
 constexpr int kBoySayisi = 6;
@@ -86,6 +89,7 @@ const char* adimAdi(Adim a) {
   switch (a) {
     case Adim::Solunum: return "nefes";
     case Adim::SolunumHizi: return "nefes hızı";
+    case Adim::SolunumDuzeni: return "nefes düzeni";
     case Adim::Dolasim: return "nabız";
     case Adim::Goz: return "göz tepkisi";
     default: return "-";
@@ -95,6 +99,7 @@ const char* adimAdi(Adim a) {
 const char* sebepAdi(Sebep s) {
   switch (s) {
     case Sebep::Kotulesti: return "rengi değişti";
+    case Sebep::NefesDondu: return "nefesi geri geldi";
     case Sebep::IlkBakis: return "ilk bakış yapılmadı";
     case Sebep::YeniKazazede: return "yeni kazazede";
     case Sebep::Sensor: return "sensörü yerine tak";
@@ -192,8 +197,8 @@ void tabloCiz(const Canta& canta, uint32_t simdiMs) {
   kutu(0, 0, kEn, 90, kKoyu);
   std::snprintf(s, sizeof s, "TRİYAJ-360  ·  Kit %03d", canta.kitNo());
   yaz(24, 22, 36, true, kBeyaz, s);
-  std::snprintf(s, sizeof s, "%d kazazede", n);
-  yaz(kEn - 24, 30, 26, false, kGri, s, 2);
+  kutu(kYeniOlayX, 14, kEn - kYeniOlayX - 12, 62, kZemin);
+  yaz((kYeniOlayX + kEn - 12) / 2, 28, 26, true, kBeyaz, "Yeni olay", 1);
 
   // Renklere göre kazazede sayısı.
   const Renk renkler[5] = {Renk::Kirmizi, Renk::Sari, Renk::Yesil, Renk::Mor, Renk::Belirsiz};
@@ -224,6 +229,8 @@ void tabloCiz(const Canta& canta, uint32_t simdiMs) {
     std::snprintf(s, sizeof s, "Ziyaret yok");
   }
   yaz(24, 250, 26, false, kGri, s);
+  std::snprintf(s, sizeof s, "%d kazazede", n);
+  yaz(kEn - 24, 250, 26, false, kGri, s, 2);
 
   // Tablonun başlıkları; sütunların sol kenarı.
   const int sutun[5] = {8, 168, 270, 380, 470};
@@ -440,6 +447,34 @@ void qrCiz(const Canta& canta, int k, uint32_t simdiMs) {
   yaz(kEn / 2, y0 + boy + 106, 22, false, kGri, "5 dakika dokunulmazsa kapanır", 1);
 }
 
+// --- Yeni olay ---
+
+void yeniOlayCiz(const Canta& canta, const EkranSecimi& secim, uint32_t simdiMs) {
+  char s[96];
+  int liste[kKitBoyu];
+  const int n = kullanilanlar(canta, simdiMs, liste);
+  kutu(0, 0, kEn, kBaslikBoy, kKoyu);
+  geriDugmesi(kBeyaz);
+  yaz(kEn / 2, 28, 44, true, kBeyaz, "Yeni olay", 1);
+
+  yaz(kEn / 2, 260, 44, true, kBeyaz, "Emin misiniz?", 1);
+  std::snprintf(s, sizeof s, "Bu olayda %d kazazede var.", n);
+  yaz(kEn / 2, 350, 30, false, kBeyaz, s, 1);
+  yaz(kEn / 2, 420, 26, false, kGri, "Kayıtları silinmez, merkezde arşive yazılır.", 1);
+  yaz(kEn / 2, 460, 26, false, kGri, "Tablo boşalır, yeni olaya baştan başlanır.", 1);
+  yaz(kEn / 2, 530, 26, false, kTuruncu, "Bileklikler kazazedelerden çıkarılmış olmalı.", 1);
+
+  kutu(60, kEvetUst, kEn - 120, kEvetBoy, renkRengi(Renk::Kirmizi));
+  yaz(kEn / 2, kEvetUst + 38, 36, true, kBeyaz, "Evet, yeni olay başlat", 1);
+  if (secim.arsivHatasi) {
+    yaz(kEn / 2, kEvetUst + kEvetBoy + 40, 26, true, kTuruncu,
+        "Arşiv yazılamadı: yeni olay başlamadı.", 1);
+  }
+
+  kutu(8, kAltDugmeUst, kEn - 16, 100, kKoyu);
+  yaz(kEn / 2, kAltDugmeUst + 28, 36, true, kBeyaz, "Vazgeç", 1);
+}
+
 }  // namespace
 
 bool yaziTipleriniAc(const char* normal, const char* kalin) {
@@ -459,6 +494,7 @@ void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uin
   kutu(0, 0, kEn, kBoy, kZemin);
   if (secim.sayfa == MerkezSayfasi::Kazazede) kazazedeCiz(canta, secim.kazazede, simdiMs);
   else if (secim.sayfa == MerkezSayfasi::Qr) qrCiz(canta, secim.kazazede, simdiMs);
+  else if (secim.sayfa == MerkezSayfasi::YeniOlay) yeniOlayCiz(canta, secim, simdiMs);
   else tabloCiz(canta, simdiMs);
 }
 
@@ -467,6 +503,11 @@ void dokunuldu(EkranSecimi& secim, const Canta& canta, int x, int y, uint32_t si
   const bool geri = y < kBaslikBoy && x < 240;
   const bool altDugme = y >= kAltDugmeUst;
   if (secim.sayfa == MerkezSayfasi::Tablo) {
+    if (y < 90 && x >= kYeniOlayX) {
+      secim.sayfa = MerkezSayfasi::YeniOlay;
+      secim.arsivHatasi = false;
+      return;
+    }
     if (altDugme) {
       secim.sayfa = MerkezSayfasi::Qr;
       secim.kazazede = -1;
@@ -486,6 +527,12 @@ void dokunuldu(EkranSecimi& secim, const Canta& canta, int x, int y, uint32_t si
     } else if (altDugme) {
       secim.sayfa = MerkezSayfasi::Qr;
       qrKazazede = -2;
+    }
+  } else if (secim.sayfa == MerkezSayfasi::YeniOlay) {
+    if (geri || altDugme) {
+      secim.sayfa = MerkezSayfasi::Tablo;  // vazgeçildi
+    } else if (y >= kEvetUst && y < kEvetUst + kEvetBoy && x >= 60 && x < kEn - 60) {
+      secim.yeniOlay = true;
     }
   } else if (geri) {
     secim.sayfa = secim.kazazede >= 0 ? MerkezSayfasi::Kazazede : MerkezSayfasi::Tablo;

@@ -78,8 +78,6 @@ const char* kOrnekKazazede =
     "Nefes 32/dk · Nabız 124/dk · SpO2 %91\n"
     "Göz tepkisi: normal\n"
     "Son ziyaret 4 dk önce\n"
-    "Göz hareketi (son 10 dk): 30 ölçüm, hareket görülen 4\n"
-    "Maske sıcaklığı 34,1 °C (deri)\n"
     "Öykü: enkaz altında kalma\n"
     "Son 30 dk, soldan sağa (· ölçüm yok):\n"
     "Nefes ▁▁▁▁▂▂▂▂▃▃▃▃▄▄▄▄·▅▅▅▆▆▆▆▇▇▇▇██ 18-32\n"
@@ -417,15 +415,13 @@ void sayfalar() {
   e.ekran = Ekran::GozOlc;
   ekranGonder(e);
   ekranCiz("Ziyaret: göz tepkisi", "Sensörler okumaya başladı, ekran kendiliğinden geçti. Personel "
-                                "göz modülünü göze tutar; sonuç gelince ekran geçer.");
-  e.ekran = Ekran::MaskeTak;
-  e.karar.renk = Renk::Sari;
-  ekranGonder(e);
-  ekranCiz("Ziyaret: göz maskesi", "Göz ölçümünden sonra. Renk belli oldu: zemin sarı.");
+                                "göz modülünün gözlüğünü takar, göz kapalıysa kapağı elle açar, "
+                                "düğmeye basar; sonuç gelince ekran geçer.");
   e.ekran = Ekran::Olcuyor;
   ekranGonder(e);
-  ekranCiz("Ziyaret: ölçülüyor", "Maskeden okuma geldi, ekran kendiliğinden geçti. Personelin "
-                                 "yapacağı iş kalmadı; sensörden değer bekleniyor.");
+  ekranCiz("Ziyaret: ölçülüyor", "Göz ölçüldü ama renk için bir sensör değeri eksik (ör. nefes "
+                                 "hızı 30 saniyede gelir). Personelin yapacağı iş kalmadı.");
+  e.karar.renk = Renk::Sari;
 
   // Menü ve öykü, ziyaret sürerken.
   bas("Menü");
@@ -460,6 +456,14 @@ void sayfalar() {
   ekranGonder(e);
   ekranCiz("Git: mor", "Son ziyarette göz tepkisi yok ölçülmüştü; şimdi nefes ve nabız da yok: "
                        "renk mor oldu.");
+  e.sebep = Sebep::NefesDondu;
+  e.siraKazazede = 3;
+  e.siraRenk = Renk::Kirmizi;
+  ekranGonder(e);
+  ekranCiz("Git: nefesi geri geldi", "Son ziyarette nefesi yoktu, şimdi nefes alıyor. Renk "
+                                     "kırmızı kalır; kırmızıya dönen gibi acildir (ziyaret "
+                                     "sürerken gelirse uyarı verir).");
+  e.sebep = Sebep::Kotulesti;
   e.sebep = Sebep::IlkBakis;
   e.siraKazazede = 1;
   e.siraRenk = Renk::Belirsiz;

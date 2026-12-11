@@ -10,6 +10,7 @@ namespace {
 const char* sebepAdi(Sebep s) {
   switch (s) {
     case Sebep::Kotulesti: return "kötüleşti";
+    case Sebep::NefesDondu: return "nefes döndü";
     case Sebep::IlkBakis: return "ilk bakış";
     case Sebep::YeniKazazede: return "yeni kazazede";
     case Sebep::Sensor: return "sensör";
@@ -240,14 +241,15 @@ void Simulasyon::personel(uint32_t t) {
       return;
     }
     case Is::Yolda: {
-      // Yürürken kol ünitesi başka bir kazazedenin kırmızıya döndüğünü gösterirse ona gidilir.
+      // Yürürken kol ünitesi başka bir kazazedenin kırmızıya döndüğünü (ya da kırmızıda
+      // nefesinin geri geldiğini) gösterirse ona gidilir.
       const Gorunum& g = kol_.gorunum();
-      const bool kirmizi = g.sayfa == Sayfa::Git && kol_.bilgi().sebep == Sebep::Kotulesti &&
-                           kol_.bilgi().siraRenk == Renk::Kirmizi;
+      const Sebep sebep = kol_.bilgi().sebep;
+      const bool kirmizi = g.sayfa == Sayfa::Git && acilGit(sebep, kol_.bilgi().siraRenk);
       if (ayar_.uyarideGit && kirmizi && g.kazazede != hedefBileklik_) {
         hedefBileklik_ = g.kazazede;
         hedefSahne_ = sahneOf(g.kazazede);
-        olay(OlayTuru::YolaCikti, t, hedefBileklik_, hedefSahne_, Sebep::Kotulesti);
+        olay(OlayTuru::YolaCikti, t, hedefBileklik_, hedefSahne_, sebep);
         isBitisMs_ = t + static_cast<uint32_t>(ayar_.yurumeMs);
         return;
       }
@@ -302,13 +304,6 @@ void Simulasyon::personel(uint32_t t) {
       if (gecen >= ayar_.gozOlcmeMs) {
         canta_.mesajAl(m, gozMesaji(ayar_.kitNo, f.goz, m), t);
         kolaEkranGonder(t);
-      }
-      break;
-    case Ekran::MaskeTak:
-      if (!s.maskeTakilabilir) {
-        if (cevapZamani) bas("Maske yok", t);
-      } else if (gecen >= ayar_.maskeTakmaMs && !sensor.maskeTakili()) {
-        sensor.maskeTak(t);
       }
       break;
     case Ekran::Olcuyor:

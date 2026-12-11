@@ -10,10 +10,10 @@ Kütüphane (`lib/`) sensörü kendisi okumaz, ekrana çizmez, ağ kullanmaz. Ya
 | --- | --- |
 | Kazazede bilekliği | Nabzı, oksijeni ve nefesi ölçer; merkezin verdiği rengi gösterir. |
 | Personel bilekliği | Personele sıradaki kazazedeyi ve ziyaretin sorularını gösterir, titreşir, QR gösterir. |
-| Göz modülü | Göz bebeğinin ışığa tepkisini ölçer. |
+| Göz modülü | Gözlüğe takılı kamera; göz bebeğinin ışığa tepkisini ölçer. |
 | Merkez (Raspberry Pi) | Wi-Fi ağını kurar; rengi hesaplar, sırayı tutar, kaydı yazar; tabloyu, grafikleri ve QR'ı gösterir. |
 
-Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkisi. Bir değer kritikse kırmızı, üçü de normalse yeşil, üçünde de yaşam belirtisi yoksa mor, diğer durumlarda sarı; bir değer eksikse ve kritik değer yoksa belirsiz. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
+Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkisi. Bir değer kritikse kırmızı, üçü de normalse yeşil, üçünde de yaşam belirtisi yoksa mor, diğer durumlarda sarı; bir değer eksikse ve kritik değer yoksa belirsiz. Çocukta ve bebekte düzensiz nefes de kritiktir. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
 
 ## Klasörler
 
@@ -21,7 +21,7 @@ Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkis
 | --- | --- |
 | `lib/triyaj/` | Karar motoru: ölçülen değerlere bakıp rengi verir. |
 | `lib/akis/` | Ziyaret akışı ve dakika kaydı (`akis`), sıradaki kazazedenin seçimi (`sira`). |
-| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bileklik, nefes sensörü, göz maskesi; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`), nefes termistörü (`ntc`), göz bebeği (`gozbebegi`). |
+| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bileklik, nefes sensörü; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`), nefes termistörü (`ntc`), göz bebeği (`gozbebegi`). |
 | `lib/kayit/` | Kalıcı kayıt (bütün kiti tek dosyaya yazma ve geri okuma) ve QR metinleri. |
 | `lib/haber/` | Cihazlar arası mesajlar (`mesaj`) ve merkezin mesajları işlemesi (`canta`). |
 | `lib/kol/` | Personel bilekliğinin ekran sayfaları, düğmeleri ve QR resmi. Ekranı kendisi çizmez. |
@@ -49,7 +49,7 @@ Gereken: C++17 destekleyen bir g++ (Windows'ta MinGW). Komutlar reponun ana klas
 Simülatör:
 
 ```
-g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/kayit -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen -Isim lib/triyaj/triyaj.cpp lib/sensor/bileklik.cpp lib/sensor/kanul.cpp lib/sensor/maske.cpp lib/akis/akis.cpp lib/akis/sira.cpp lib/kayit/kayit.cpp lib/haber/mesaj.cpp lib/haber/canta.cpp lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp sim/sanal.cpp sim/simulasyon.cpp sim/senaryolar.cpp sim/main.cpp -o simulator.exe
+g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/kayit -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen -Isim lib/triyaj/triyaj.cpp lib/sensor/bileklik.cpp lib/sensor/kanul.cpp lib/akis/akis.cpp lib/akis/sira.cpp lib/kayit/kayit.cpp lib/haber/mesaj.cpp lib/haber/canta.cpp lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp sim/sanal.cpp sim/simulasyon.cpp sim/senaryolar.cpp sim/main.cpp -o simulator.exe
 ```
 
 Ekran önizlemesi:

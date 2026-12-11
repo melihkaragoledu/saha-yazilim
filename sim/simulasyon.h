@@ -11,8 +11,8 @@
 //      ünitesine ekran bilgisini gönderir.
 //   3. Sanal personel çalışır: kol ünitesinin gösterdiği sıradaki kazazedeye yürür,
 //      bilekliğin düğmesine basıp ziyareti başlatır. Kol ünitesinin ekranına göre yaş
-//      grubunu seçer, sensörleri takar, göz modülüyle göz tepkisini ölçer, maskeyi takar;
-//      yeni kazazedenin öyküsünü işaretler. Yerinden çıkmış sensörü görürse yerine takar.
+//      grubunu seçer, sensörleri takar, göz modülüyle göz tepkisini ölçer; yeni
+//      kazazedenin öyküsünü işaretler. Yerinden çıkmış sensörü görürse yerine takar.
 //   4. Renk değişimleri günlüğe yazılır.
 // ATT gelince simülasyon biter; kayıt ve QR metinleri o anki kitten alınır.
 //
@@ -39,7 +39,6 @@ struct SimAyarlari {
   int32_t cevapMs = 4000;                // bir düğmeye basma, yaş grubunu seçme
   int32_t gozOlcmeMs = 10000;            // göz modülüyle göz tepkisini ölçme
   int32_t sensorTakmaMs = 20000;         // bileklik ve solunum sensörünü takma
-  int32_t maskeTakmaMs = 10000;          // maskeyi takma
   int32_t duzeltmeMs = 10000;            // çıkan sensörü yerine takma
   int32_t enUzunBeklemeMs = 2 * 60000;   // "ölçülüyor" ekranında en çok bu kadar beklenir
   bool uyarideGit = true;                // kırmızı uyarısında ziyareti bırakıp gider

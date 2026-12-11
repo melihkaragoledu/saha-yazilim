@@ -29,7 +29,6 @@ bool Canta::mesajAl(const uint8_t m[], int uzunluk, uint32_t simdiMs) {
   switch (tur) {
     case MesajTuru::Bileklik:
     case MesajTuru::Solunum:
-    case MesajTuru::Maske:
       return sensorOkumasi(tur, kazazede, m, simdiMs);
     case MesajTuru::Dugme:
       return dugme(kazazede, simdiMs);
@@ -49,14 +48,10 @@ bool Canta::sensorOkumasi(MesajTuru tur, int kazazede, const uint8_t m[], uint32
     BileklikOkuma o;
     if (!bileklikOku(m, simdiMs, o)) return false;
     k.bileklik.ekle(o);
-  } else if (tur == MesajTuru::Solunum) {
+  } else {
     KanulOkuma o;
     if (!solunumOku(m, simdiMs, o)) return false;
     k.solunum.ekle(o);
-  } else {
-    MaskeOkuma o;
-    if (!maskeOku(m, simdiMs, o)) return false;
-    k.maske.ekle(o);
   }
   return true;
 }
@@ -83,8 +78,8 @@ bool Canta::giris(int kazazede, const uint8_t m[], uint32_t simdiMs) {
   Ziyaret& z = *ziyaret_;
   switch (g) {
     case Giris::Tur: z.tur(yas, simdiMs); break;
-    case Giris::MaskeYok: z.maskeYok(simdiMs); break;
     case Giris::Atla: z.atla(simdiMs); break;
+    case Giris::YasSor: z.yasSor(); break;
   }
   return true;
 }
@@ -108,19 +103,45 @@ bool Canta::oyku(int kazazede, const uint8_t m[]) {
 void Canta::saniye(uint32_t simdiMs) {
   for (int i = 0; i < kKitBoyu; ++i) kazazedeGuncelle(kit_[i], simdiMs);
   if (ziyaretSuruyor()) ziyaret_->guncelle(simdiMs);
+  if (acilisBekleniyor_ && farkMs(simdiMs, yuklemeMs_) >= kAcilisBeklemeMs) {
+    acilisBekleniyor_ = false;
+  }
+}
+
+void Canta::yeniOlay() {
+  ziyaret_.reset();  // önce ziyaret: kazazedeye bağlı
+  ziyaretKazazede_ = -1;
+  for (int i = 0; i < kKitBoyu; ++i) kit_[i] = Kazazede();
+  bakilmamisVar_ = false;
+  qrYazi_[0] = '\0';
+  qrUzunluk_ = 0;
+  qrKazazede_ = -1;
+  testKazazede_ = -1;
+  acilisBekleniyor_ = false;
+}
+
+bool Canta::yukle(uint32_t simdiMs, const char* dosya) {
+  if (!kitYukle(kit_, kKitBoyu, kitNo_, simdiMs, dosya)) return false;
+  acilisBekleniyor_ = true;
+  yuklemeMs_ = simdiMs;
+  return true;
 }
 
 bool Canta::ziyaretSuruyor() const {
   return ziyaret_.has_value() && ziyaret_->ekran() != Ekran::Bitti;
 }
 
-// Sürmekte olan ziyaretin kazazedesi atlanır: personel zaten onun başında.
+// Sürmekte olan ziyaretin kazazedesi atlanır: personel zaten onun başında. Yeniden
+// açılışın ilk dakikasında sensör sorunu ve göz zamanı da atlanır (canta.h, "Yeniden açılış").
 bool Canta::siradaki(uint32_t simdiMs, SiraOgesi& o) const {
   SiraOgesi sira[kKitBoyu + 1];
   const int n = siraHazirla(kit_, kKitBoyu, bakilmamisVar_, simdiMs, sira);
+  const bool acilis = acilisBekleniyor_ && farkMs(simdiMs, yuklemeMs_) < kAcilisBeklemeMs;
   for (int i = 0; i < n; ++i) {
     const bool basinda = ziyaretSuruyor() && sira[i].kazazede == ziyaretKazazede_;
-    if (!basinda) {
+    const bool acilisIsi = sira[i].sebep == Sebep::Sensor || sira[i].sebep == Sebep::Goz;
+    const bool bekler = acilis && acilisIsi;
+    if (!basinda && !bekler) {
       o = sira[i];
       return true;
     }

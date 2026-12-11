@@ -27,11 +27,18 @@
 //     saniyede gelir, yarım kalan dakika kaydedilmez. Sensör çıkıkken "nefes yok" denmez.
 //   - Birbirine 0,6 saniyeden yakın iki nefes tek nefes sayılır (aynı nefesin iki kez
 //     algılanması; dakikada 100'ün üstü).
+//   - Düzensiz nefes: biten dakikada en az 4 nefes varken iki nefes arasındaki en uzun
+//     süre, o dakikanın ortalama nefes arasının (60 saniye / nefes sayısı) 2 katından
+//     uzunsa o dakika "düzensiz" sayılır. Örnek: dakikada 30 nefeste ortalama ara 2
+//     saniye; 4 saniyeden uzun bir duraklama düzensizdir. JumpSTART yalnız "düzensiz"
+//     der, sayı vermez; bu ölçü proje kararı, mankende denenecek. Renge yalnız çocukta
+//     ve bebekte girer (triyaj.h). "Nefes yok" sürerken düzensiz denmez.
 //
 // Sensör ağızdan ve burundan alınan nefesi birlikte ölçer (proje kararı): yalnızca
-// burundan ölçen sensör, ağzından nefes alan kazazedeyi "nefes yok" gösterir. Ağız ve
-// burun için iki sensör olursa, aynı nefesi ikisinin birden algılaması 0,6 saniye
-// kuralıyla tek nefes sayılır. Bu sensörde "kararsız" durumu yok.
+// burundan ölçen sensör, ağzından nefes alan kazazedeyi "nefes yok" gösterir. Kanülde ağız
+// ve burun için iki termistör var (ntc.h); aynı nefesi ikisinin birden algılaması 0,6
+// saniye kuralıyla tek nefes sayılır. İkisinin aynı nefesi 0,6 saniyeden daha arayla
+// görmediği donanımda denenecek (açık konu). Bu sensörde "kararsız" durumu yok.
 
 #pragma once
 
@@ -53,6 +60,8 @@ struct KanulAyarlari {
   int32_t enKisaAralikMs = 600;  // bundan yakın iki nefes tek nefes sayılır
   int32_t kayipMs = 5000;        // bu süre okuma gelmezse sensör kayıp sayılır
   int enAzNefes = 2;             // "nefes alıyor" için gereken nefes sayısı
+  int duzensizKat = 2;           // en uzun ara, ortalama aranın bu katından uzunsa düzensiz
+  int duzensizEnAzNefes = 4;     // dakikada bundan az nefes varsa düzene bakılmaz
 };
 
 // Biten bir 1 dakikalık pencere. Kazazedenin kaydına girer.
@@ -60,6 +69,7 @@ struct SolunumDakikasi {
   uint32_t bitisMs = 0;   // pencerenin bittiği an
   int nefes = 0;          // pencerede sayılan nefes: dakikadaki nefes
   bool nefesYok = false;  // pencerenin bir anında "nefes yok" kararı vardı
+  bool duzensiz = false;  // pencerede nefes düzensizdi
 };
 
 class Kanul {
@@ -76,6 +86,7 @@ class Kanul {
   Cevap nefesAliyor() const;  // triyaj motorundaki Bulgular::nefesAliyor
   int solunumHizi() const;    // en son ölçülen dakikadaki nefes; -1 = henüz yok ya da nefes yok
   bool tamam() const;         // bir değer var: nefes hızı ölçüldü ya da nefes yok
+  bool duzensiz() const;      // son biten dakikada nefes düzensizdi (nefes yokken false)
 
   // Biten pencereler. dakikaSayisi her pencere bitince bir artar; kayıt bunu izler.
   int dakikaSayisi() const { return dakikaSayisi_; }
@@ -107,6 +118,8 @@ class Kanul {
   bool apne_ = false;          // "nefes yok" kararı sürüyor
   int apneSonrasiNefes_ = 0;   // "nefes yok" kararından (ya da son 20 saniyelik nefessizlikten) sonra sayılan nefes
   int hiz_ = -1;
+  int32_t pencereEnUzunAra_ = 0;  // sürmekte olan pencerede iki nefes arasındaki en uzun süre
+  bool duzensiz_ = false;
 
   int dakikaSayisi_ = 0;
   SolunumDakikasi sonDakika_;

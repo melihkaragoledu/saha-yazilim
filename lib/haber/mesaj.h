@@ -2,8 +2,8 @@
 //
 // Kitte çanta ünitesi (motor ve kayıt burada çalışır), kol ünitesi (personelin ekranı), göz
 // modülü (personelin elinde, göz tepkisini ölçer) ve her kazazede için bileklik (nabız,
-// oksijen, düğme), solunum sensörü ve göz maskesi var. Hepsi yalnız çanta ünitesiyle
-// konuşur; birbirleriyle konuşmazlar.
+// oksijen, düğme) ve solunum sensörü var. Hepsi yalnız çanta ünitesiyle konuşur;
+// birbirleriyle konuşmazlar.
 //
 // Kablosuz yöntem (malzeme listesindeki sistem): merkezin kurduğu Wi-Fi ağında UDP (bkz.
 // donanim/README.md). Bir mesaj en çok 250 bayt (eski öneri ESP-NOW'un sınırı; kalabilir).
@@ -11,8 +11,8 @@
 // Bu yüzden bilgisayarda test edilir.
 //
 // Eşleşme (proje kararı): kit hazırlanırken her cihaza kitin numarası, sensörlere bir de
-// kazazede numarası yazılır. Bir kazazedenin bilekliği, solunum sensörü ve maskesi aynı
-// numarayı taşır (ör. H03'ün üçü de 3. kazazede). Her mesajda kit numarası var; çanta başka
+// kazazede numarası yazılır. Bir kazazedenin bilekliği ve solunum sensörü aynı numarayı
+// taşır (ör. H03'ün ikisi de 3. kazazede). Her mesajda kit numarası var; çanta başka
 // kitin mesajını yok sayar. Aynı yerde çalışan iki kit böylece karışmaz.
 //
 // Zaman: cihazlar saat göndermez. Çanta, mesajın geldiği anı okumanın zamanı sayar.
@@ -21,17 +21,16 @@
 //   - Sensörler saniyede bir gönderir; kaybolan bir okumanın yerini sonraki alır. İki kez
 //     gelen nefes, solunum sensörünün 0,6 saniye kuralıyla tek nefes sayılır.
 //   - Personelin girişi hangi ekrana verildiğini de taşır. Ekran değiştiyse çanta girişi
-//     yok sayar: iki kez gelen "maske yok" sıradaki ekranı geçmez.
+//     yok sayar: iki kez gelen "Yetişkin" girişi sıradaki ekranı geçmez.
 //   - İki kez gelen göz sonucu aynı ölçümü iki kez yazar; sonuç değişmez.
 //
-// Biçim: her değer bir bayt; sayılarda 255 = yok. Kit numarası, nabız, sıcaklık ve kalan
-// süre iki bayt (küçük bayt önce; 65535 = yok). Evet/hayır 1 ya da 0. Seçenekler (renk,
+// Biçim: her değer bir bayt; sayılarda 255 = yok. Kit numarası, nabız ve kalan süre iki
+// bayt (küçük bayt önce; 65535 = yok). Evet/hayır 1 ya da 0. Seçenekler (renk,
 // ekran...) sıra numarasıyla, kayit.h'deki gibi. Kazazede: kitteki yeri (0 = H01).
 //   Başlık, 4 bayt: 0 mesaj türü, 1-2 kit numarası, 3 kazazede (255 = yok)
 //   Sonra türe göre (gönderen → alan):
 //     Bileklik    bileklik → çanta, saniyede bir: temas, kıpırdama, kalite, nabız (2), oksijen
 //     Solunum     solunum sensörü → çanta, saniyede bir ve her nefeste: takılı, nefes
-//     Maske       maske → çanta, saniyede bir: takılı, göz (255 = ölçüm bitmedi), sıcaklık (2)
 //     Dugme       bileklik → çanta: personel bilekliğin düğmesine bastı, ziyaret başlar
 //     Giris       kol → çanta: cevaplanan ekran, giriş, yaş grubu (yalnız Tur girişinde okunur)
 //     Goz         göz modülü → çanta: göz tepkisi. Kazazede 255: modül kimin gözünü ölçtüğünü
@@ -60,7 +59,6 @@
 enum class MesajTuru {
   Bileklik = 1,
   Solunum,
-  Maske,
   Dugme,
   Giris,
   Oyku,
@@ -86,8 +84,8 @@ constexpr int kQrParcaYazi = 200;
 constexpr int kQrEnFazlaParca = 8;
 constexpr int kQrEnFazlaBayt = kQrEnFazlaParca * kQrParcaYazi;  // 1600; en uzun metin ~810
 
-// Personelin kol ünitesinden girişi.
-enum class Giris { Tur, MaskeYok, Atla };
+// Personelin kol ünitesinden girişi. YasSor: yaş grubu yeniden sorulsun (yanlış seçildi).
+enum class Giris { Tur, Atla, YasSor };
 
 // Kol ünitesinin gösterdikleri; çanta saniyede bir gönderir.
 struct EkranBilgisi {
@@ -117,7 +115,6 @@ struct Degerler {
 
 int bileklikMesaji(int kitNo, int kazazede, const BileklikOkuma& o, uint8_t m[]);
 int solunumMesaji(int kitNo, int kazazede, const KanulOkuma& o, uint8_t m[]);
-int maskeMesaji(int kitNo, int kazazede, const MaskeOkuma& o, uint8_t m[]);
 int dugmeMesaji(int kitNo, int kazazede, uint8_t m[]);
 int girisMesaji(int kitNo, int kazazede, Ekran ekran, Giris g, Yas yas, uint8_t m[]);
 int oykuMesaji(int kitNo, int kazazede, Oyku o, bool var, uint8_t m[]);
@@ -145,7 +142,6 @@ bool baslikOku(const uint8_t m[], int uzunluk, MesajTuru& tur, int& kitNo, int& 
 // Sensör okumaları; zamanMs mesajın geldiği an. Başlık önce baslikOku ile okunmalı.
 bool bileklikOku(const uint8_t m[], uint32_t zamanMs, BileklikOkuma& o);
 bool solunumOku(const uint8_t m[], uint32_t zamanMs, KanulOkuma& o);
-bool maskeOku(const uint8_t m[], uint32_t zamanMs, MaskeOkuma& o);
 bool girisOku(const uint8_t m[], Ekran& ekran, Giris& g, Yas& yas);
 bool oykuOku(const uint8_t m[], Oyku& o, bool& var);
 bool bakilmamisOku(const uint8_t m[], bool& var);

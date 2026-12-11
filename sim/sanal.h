@@ -1,11 +1,10 @@
 // Sanal kazazede: simülatörde kazazedenin gerçek durumu ve sensörlerinin gönderdiği
 // sahte okumalar. Yalnız bilgisayarda kullanılır; ESP32'ye girmez.
 //
-// Sensörlerin gerçek sınıfları (Bileklik, Kanul, Maske) burada üretilen okumaları alır;
+// Sensörlerin gerçek sınıfları (Bileklik, Kanul) burada üretilen okumaları alır;
 // yani simülatör, donanım gelince sürücülerin yapacağı işi taklit eder:
 //   - Bileklik saniyede bir okuma gönderir: temas, kıpırdama, kalite, nabız, oksijen.
 //   - Solunum sensörü saniyede bir durum okuması ve her nefeste bir okuma gönderir.
-//   - Maske saniyede bir okuma gönderir; 20 saniyede bir göz ölçümü biter.
 // Göz modülü elde tutulur, sürekli göndermez: simülatörün personeli ziyarette gözü ölçünce
 // kazazedenin o anki göz tepkisini gönderir (simulasyon.cpp).
 
@@ -37,8 +36,6 @@ struct Fizyoloji {
   int nabiz = 85;            // dakikadaki nabız; 0 = nabız yok
   int spo2 = 98;             // oksijen yüzdesi
   GozTepkisi goz = GozTepkisi::Normal;  // göz modülünün ölçeceği göz tepkisi
-  int gozHareket = 30;       // maskenin bir göz ölçümünde hareket görülme olasılığı (yüzde)
-  int sicaklik = 345;        // maskenin ölçtüğü deri sıcaklığı, onda bir °C
 };
 
 // Durum basMs ile bitisMs arasında hedefe doğru değişir: sayılar doğrusal kayar, göz
@@ -53,7 +50,6 @@ struct Degisim {
 enum class Ariza {
   BileklikCikti,    // kayış gevşedi: bileklik deriye değmiyor (personel takana kadar)
   SolunumCikti,     // solunum sensörü yerinden çıktı (personel takana kadar)
-  MaskeCikti,       // maske yüzden kaydı (personel takana kadar)
   SolunumPilBitti,  // solunum sensörü okuma göndermiyor (personel değiştirene kadar)
   Kipirdama         // kazazede kıpırdıyor: bileklik okumaları bozuk (sureMs boyunca)
 };
@@ -76,7 +72,6 @@ struct SanalKazazede {
   int degisimSayisi = 0;
   ArizaOlayi ariza[kEnFazlaAriza];
   int arizaSayisi = 0;
-  bool maskeTakilabilir = true;  // yüzü yaralı ya da maske istemiyor: personel "maske yok" der
   uint8_t oyku = 0;              // personelin ilk ziyarette işaretlediği öykü (değerlerin toplamı)
 
   // t anındaki gerçek durum.
@@ -90,9 +85,7 @@ struct SanalKazazede {
 class SanalSensorler {
  public:
   void bileklikVeSolunumTak(uint32_t t);
-  void maskeTak(uint32_t t);
   bool bileklikTakili() const { return bileklik_ != Hal::Takilmadi; }
-  bool maskeTakili() const { return maske_ != Hal::Takilmadi; }
 
   // Yerinden çıkmış ya da pili bitmiş sensör var mı? Personel başına gelince görür.
   bool sorunVar() const;
@@ -108,10 +101,8 @@ class SanalSensorler {
 
   Hal bileklik_ = Hal::Takilmadi;
   Hal solunum_ = Hal::Takilmadi;
-  Hal maske_ = Hal::Takilmadi;
   int arizaSirasi_ = 0;            // uygulanan arıza sayısı
   uint32_t kipirdamaBitisMs_ = 0;  // kıpırdama sürüyorsa bitişi
   bool kipirdiyor_ = false;
   uint32_t sonrakiNefesMs_ = 0;
-  uint32_t sonrakiGozMs_ = 0;
 };

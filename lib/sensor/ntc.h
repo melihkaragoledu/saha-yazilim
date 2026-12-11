@@ -1,8 +1,10 @@
 // Kanüldeki termistörden (NTC) nefes: ölçülen gerilimden nefesleri bulur.
 //
-// Termistör kanülün burun uçlarının arasında durur. Kazazede nefes verirken sıcak hava
-// termistörü ısıtır, nefes alırken dışarıdan gelen serin hava soğutur. Her nefeste
-// sıcaklık bir kez yükselip iner. Termistörün direnci sıcaklıkla değişir; bileklikteki
+// Kanülde iki termistör var: biri burun uçlarının arasında (ADS1115'in A0'ı), biri ağzın
+// önünde (A1; elektronik ekibinin kararı, 11 Aralık 2026). Her birine bir NtcNefes bakar;
+// hangisi nefes bulursa bileklik gönderir (donanim/bileklik/main.cpp). Kazazede nefes
+// verirken sıcak hava termistörü ısıtır, nefes alırken dışarıdan gelen serin hava
+// soğutur. Her nefeste sıcaklık bir kez yükselip iner. Termistörün direnci sıcaklıkla değişir; bileklikteki
 // ADS1115 bölücüdeki gerilimi okur (bağlantı: donanim/README.md).
 //
 // Donanımdan bağımsızdır: bileklik yazılımı her ölçümü (volt) ornekEkle() ile verir. Bu

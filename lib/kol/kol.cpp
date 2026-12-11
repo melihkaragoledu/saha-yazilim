@@ -28,6 +28,7 @@ const char* renkYazisi(Renk r) {
 const char* sebepYazisi(Sebep s) {
   switch (s) {
     case Sebep::Kotulesti: return "Rengi değişti";
+    case Sebep::NefesDondu: return "Nefesi geri geldi";
     case Sebep::IlkBakis: return "İlk bakış yapılmadı";
     case Sebep::YeniKazazede: return "Boş bilekliği tak, düğmesine bas";
     case Sebep::Sensor: return "Sensörü yerine tak";
@@ -113,7 +114,7 @@ bool KolUnitesi::ziyaretSuruyor() const {
 // Ziyaret sürerken başka bir kazazede kırmızıya döndü.
 bool KolUnitesi::uyariVar() const {
   if (!ziyaretSuruyor() || !e_.siraVar) return false;
-  if (e_.sebep != Sebep::Kotulesti || e_.siraRenk != Renk::Kirmizi) return false;
+  if (!acilGit(e_.sebep, e_.siraRenk)) return false;
   return e_.siraKazazede != kalKazazede_;
 }
 
@@ -251,8 +252,8 @@ int KolUnitesi::dugmeBas(int i, uint32_t simdiMs, uint8_t m[]) {
     case Is::Bebek:
       n = girisGonder(Giris::Tur, Yas::Bebek, m);
       break;
-    case Is::MaskeYok:
-      n = girisGonder(Giris::MaskeYok, Yas::Yetiskin, m);
+    case Is::YasSor:
+      n = girisGonder(Giris::YasSor, Yas::Yetiskin, m);
       break;
     case Is::Bitir:
     case Is::Git:
@@ -354,7 +355,7 @@ void KolUnitesi::sayfaKur(uint32_t simdiMs) {
   }
   if (g_.sayfa == Sayfa::Git) {
     if (e_.siraKazazede != sonHedef_) {
-      const bool kirmizi = e_.sebep == Sebep::Kotulesti && e_.siraRenk == Renk::Kirmizi;
+      const bool kirmizi = acilGit(e_.sebep, e_.siraRenk);
       if (kirmizi && onceki != Sayfa::Uyari) {
         titret(Titresim::Acil);
       } else {
@@ -424,19 +425,16 @@ void KolUnitesi::soruSayfasi() {
       dugmeEkle(Is::Yetiskin, "Yetişkin");
       dugmeEkle(Is::Cocuk, "Çocuk");
       dugmeEkle(Is::Bebek, "Bebek");
-      break;
+      dugmeEkle(Is::Menu, "Menü");
+      return;
     case Ekran::SensorTak:
       satirYaz(g_.satir1, "Bilekliği ve solunum sensörünü tak");
       satirYaz(g_.satir2, "Ölçüm başlayınca ekran kendiliğinden geçer");
       break;
     case Ekran::GozOlc:
       satirYaz(g_.satir1, "Göz tepkisini ölç");
-      satirYaz(g_.satir2, "Modülü göze tut, sonuç gelince geçer");
-      break;
-    case Ekran::MaskeTak:
-      satirYaz(g_.satir1, "Göz maskesini tak");
-      satirYaz(g_.satir2, "Ölçüm başlayınca ekran kendiliğinden geçer");
-      dugmeEkle(Is::MaskeYok, "Maske yok");
+      satirYaz(g_.satir2, "Gözlüğü tak, göz kapağını elle aç");
+      satirYaz(g_.satir3, "Düğmeye bas, sonuç gelince geçer");
       break;
     default:  // Olcuyor
       satirYaz(g_.satir1, "Ölçülüyor, bekle");
@@ -444,12 +442,17 @@ void KolUnitesi::soruSayfasi() {
       break;
   }
   dugmeEkle(Is::Menu, "Menü");
+  dugmeEkle(Is::YasSor, "Yaş grubu");  // yanlış seçildiyse yeniden sorulur
 }
 
 void KolUnitesi::uyariSayfasi() {
   g_.kazazede = e_.siraKazazede;
   g_.renk = Renk::Kirmizi;
-  std::snprintf(g_.baslik, kSatirBoyu, "H-%02d KIRMIZIYA DÖNDÜ", e_.siraKazazede + 1);
+  if (e_.sebep == Sebep::NefesDondu) {
+    std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NEFESİ GERİ GELDİ", e_.siraKazazede + 1);
+  } else {
+    std::snprintf(g_.baslik, kSatirBoyu, "H-%02d KIRMIZIYA DÖNDÜ", e_.siraKazazede + 1);
+  }
   satirYaz(g_.satir1, "Bu ziyareti bırakıp gidilsin mi?");
   std::snprintf(g_.satir2, kSatirBoyu, "H-%02d için girilenler kayda yazılır",
                 e_.ziyaretKazazede + 1);
@@ -460,7 +463,7 @@ void KolUnitesi::uyariSayfasi() {
 void KolUnitesi::menuSayfasi() {
   satirYaz(g_.baslik, "Menü");
   if (e_.ziyaretKazazede >= 0) {
-    std::snprintf(g_.satir1, kSatirBoyu, "Öykü: H-%02d", e_.ziyaretKazazede + 1);
+    std::snprintf(g_.satir1, kSatirBoyu, "Kaz. No: H-%02d", e_.ziyaretKazazede + 1);
     dugmeEkle(Is::Oyku, "Öykü");
   }
   if (ziyaretSuruyor()) {
@@ -474,7 +477,7 @@ void KolUnitesi::menuSayfasi() {
 
 void KolUnitesi::oykuSayfasi() {
   g_.kazazede = oykuKazazede_;
-  std::snprintf(g_.baslik, kSatirBoyu, "Öykü: H-%02d", oykuKazazede_ + 1);
+  std::snprintf(g_.baslik, kSatirBoyu, "H-%02d: ne oldu?", oykuKazazede_ + 1);
   std::snprintf(g_.satir1, kSatirBoyu, "%d/%d  %s", oykuSira_ + 1, kOykuSayisi,
                 oykuYazisi(oykuSira_));
   const bool var = (oyku_[oykuKazazede_] / kOykuDegeri[oykuSira_]) % 2 == 1;

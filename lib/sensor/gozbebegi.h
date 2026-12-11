@@ -1,7 +1,8 @@
 // Göz bebeğinin ışığa tepkisi: kameranın resimlerinden göz bebeğini bulur, beyaz ışık
 // yanınca ne kadar ve ne hızla küçüldüğüne bakar.
 //
-// Göz modülü (ESP32-CAM) göze tutulur. Kızılötesi LED'ler gözü aydınlatır; kızılötesinde
+// Göz modülü (ESP32-CAM) bir gözlüğün içindedir; gözlük kazazedeye takılır, kapalı göz
+// kapağı elle açılır. Kızılötesi LED'ler gözü aydınlatır; kızılötesinde
 // göz bebeği resmin en karanlık yuvarlak lekesidir, iris ondan açık, deri daha da açıktır.
 // Modül 1 saniye ışıksız çeker, sonra beyaz LED'i yakar ve 1 saniye daha çeker.
 //
@@ -50,9 +51,10 @@
 //     çapı %15'ten çok farklıysa (göz ya da modül oynadı) ya da çap 1-10 mm dışındaysa
 //     (pikselMm yanlış ya da resimdeki göz değil).
 // Bilinmeyen: modül ışık yandıktan sonra gözden uzaklaşırsa göz bebeği küçülmüş görünür.
-// Lastik kapak bunu önler; mankenle denenecek (açık konu).
-// Ortam ışığı göz bebeğini önceden küçültür, küçülmeyi azaltır. Modülün göze oturan bir
-// lastik kapağı olmalı (donanim/README.md). Sınırlar GozAyarlari'nda; donanımla denenecek.
+// Gözlükteki ışık geçirmez lastik bunu önler; mankenle denenecek (açık konu).
+// Ortam ışığı göz bebeğini önceden küçültür, küçülmeyi azaltır. Gözlükte kameranın
+// çevresinde göze oturan, ışık geçirmeyen bir lastik olmalı (donanim/README.md). Sınırlar
+// GozAyarlari'nda; donanımla denenecek.
 
 #pragma once
 

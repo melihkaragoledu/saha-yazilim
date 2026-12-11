@@ -20,11 +20,6 @@ void gonder(Canta& c, int kazazede, const KanulOkuma& o) {
   c.mesajAl(m, solunumMesaji(c.kitNo(), kazazede, o, m), o.zamanMs);
 }
 
-void gonder(Canta& c, int kazazede, const MaskeOkuma& o) {
-  uint8_t m[kMesajEnFazlaBayt];
-  c.mesajAl(m, maskeMesaji(c.kitNo(), kazazede, o, m), o.zamanMs);
-}
-
 }  // namespace
 
 uint32_t Rastgele::sayi() {
@@ -54,8 +49,6 @@ Fizyoloji SanalKazazede::durum(uint32_t t) const {
       f.nefes = ara(f.nefes, d.hedef.nefes, gecen, sure);
       f.nabiz = ara(f.nabiz, d.hedef.nabiz, gecen, sure);
       f.spo2 = ara(f.spo2, d.hedef.spo2, gecen, sure);
-      f.gozHareket = ara(f.gozHareket, d.hedef.gozHareket, gecen, sure);
-      f.sicaklik = ara(f.sicaklik, d.hedef.sicaklik, gecen, sure);
     }
     break;  // sonraki değişimler henüz başlamadı
   }
@@ -78,14 +71,8 @@ void SanalSensorler::bileklikVeSolunumTak(uint32_t t) {
   sonrakiNefesMs_ = t + 1000;
 }
 
-void SanalSensorler::maskeTak(uint32_t t) {
-  maske_ = Hal::Takili;
-  sonrakiGozMs_ = t + 5000;
-}
-
 bool SanalSensorler::sorunVar() const {
-  return bileklik_ == Hal::Cikti || solunum_ == Hal::Cikti || solunum_ == Hal::PilBitti ||
-         maske_ == Hal::Cikti;
+  return bileklik_ == Hal::Cikti || solunum_ == Hal::Cikti || solunum_ == Hal::PilBitti;
 }
 
 void SanalSensorler::duzelt(uint32_t t) {
@@ -93,10 +80,6 @@ void SanalSensorler::duzelt(uint32_t t) {
   if (solunum_ == Hal::Cikti || solunum_ == Hal::PilBitti) {
     solunum_ = Hal::Takili;
     sonrakiNefesMs_ = t + 1000;
-  }
-  if (maske_ == Hal::Cikti) {
-    maske_ = Hal::Takili;
-    sonrakiGozMs_ = t + 5000;
   }
 }
 
@@ -111,9 +94,6 @@ void SanalSensorler::saniye(const SanalKazazede& s, uint32_t t, Rastgele& r, Can
         break;
       case Ariza::SolunumCikti:
         if (solunum_ == Hal::Takili) solunum_ = Hal::Cikti;
-        break;
-      case Ariza::MaskeCikti:
-        if (maske_ == Hal::Takili) maske_ = Hal::Cikti;
         break;
       case Ariza::SolunumPilBitti:
         if (solunum_ == Hal::Takili) solunum_ = Hal::PilBitti;
@@ -165,21 +145,5 @@ void SanalSensorler::saniye(const SanalKazazede& s, uint32_t t, Rastgele& r, Can
     gonder(canta, kazazede, KanulOkuma{t, true, false});
   } else if (solunum_ == Hal::Cikti) {
     gonder(canta, kazazede, KanulOkuma{t, false, false});
-  }
-
-  // Maske: saniyede bir okuma; 20 saniyede bir göz ölçümü biter.
-  if (maske_ == Hal::Takili) {
-    MaskeOkuma o;
-    o.zamanMs = t;
-    o.takili = true;
-    o.sicaklik = f.sicaklik + r.aralik(-1, 1);
-    if (farkMs(t, sonrakiGozMs_) >= 0) {
-      o.goz = 0;
-      if (r.olasilik(f.gozHareket)) o.goz = 1;
-      sonrakiGozMs_ = t + 20000;
-    }
-    gonder(canta, kazazede, o);
-  } else if (maske_ == Hal::Cikti) {
-    gonder(canta, kazazede, MaskeOkuma{t, false, -1, -1});
   }
 }

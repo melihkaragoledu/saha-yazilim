@@ -49,7 +49,6 @@ int mesajBoyu(MesajTuru tur) {
   switch (tur) {
     case MesajTuru::Bileklik: return kMesajBaslikBayt + 6;
     case MesajTuru::Solunum: return kMesajBaslikBayt + 2;
-    case MesajTuru::Maske: return kMesajBaslikBayt + 4;
     case MesajTuru::Giris: return kMesajBaslikBayt + 3;
     case MesajTuru::Oyku: return kMesajBaslikBayt + 2;
     case MesajTuru::Bakilmamis: return kMesajBaslikBayt + 1;
@@ -81,14 +80,6 @@ int solunumMesaji(int kitNo, int kazazede, const KanulOkuma& o, uint8_t m[]) {
   m[4] = evetHayir(o.takili);
   m[5] = evetHayir(o.nefes);
   return mesajBoyu(MesajTuru::Solunum);
-}
-
-int maskeMesaji(int kitNo, int kazazede, const MaskeOkuma& o, uint8_t m[]) {
-  baslikYaz(MesajTuru::Maske, kitNo, kazazede, m);
-  m[4] = evetHayir(o.takili);
-  m[5] = bayt(o.goz);
-  ikiBaytYaz(m, 6, o.sicaklik);
-  return mesajBoyu(MesajTuru::Maske);
 }
 
 int dugmeMesaji(int kitNo, int kazazede, uint8_t m[]) {
@@ -235,19 +226,9 @@ bool solunumOku(const uint8_t m[], uint32_t zamanMs, KanulOkuma& o) {
   return true;
 }
 
-bool maskeOku(const uint8_t m[], uint32_t zamanMs, MaskeOkuma& o) {
-  if (m[4] > 1) return false;
-  if (m[5] > 1 && m[5] != 255) return false;  // göz: 1, 0 ya da 255 (ölçüm bitmedi)
-  o.zamanMs = zamanMs;
-  o.takili = m[4] == 1;
-  o.goz = deger(m[5]);
-  o.sicaklik = ikiBaytOku(m, 6);
-  return true;
-}
-
 bool girisOku(const uint8_t m[], Ekran& ekran, Giris& g, Yas& yas) {
   if (m[4] > static_cast<int>(Ekran::Bitti)) return false;
-  if (m[5] > static_cast<int>(Giris::Atla)) return false;
+  if (m[5] > static_cast<int>(Giris::YasSor)) return false;
   if (m[6] > static_cast<int>(Yas::Bebek)) return false;
   ekran = static_cast<Ekran>(m[4]);
   g = static_cast<Giris>(m[5]);

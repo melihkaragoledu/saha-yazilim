@@ -14,10 +14,14 @@ int32_t aralik(Renk r, const SiraAyarlari& a) {
   }
 }
 
+// Son ziyaret biterken nefes yoktu, şimdi nefes alıyor.
+bool nefesGeriGeldi(const Kazazede& k, uint32_t simdiMs) {
+  if (!k.ziyaretteNefesYok || !yerinde(k.solunum.durum(simdiMs))) return false;
+  return k.solunum.nefesAliyor() == Cevap::Evet;
+}
+
 bool sensorSorunu(const Kazazede& k, uint32_t simdiMs) {
-  const SensorDurumu m = k.maske.durum(simdiMs);
-  return !yerinde(k.bileklik.durum(simdiMs)) || !yerinde(k.solunum.durum(simdiMs)) ||
-         m == SensorDurumu::TemasYok || m == SensorDurumu::Kayip;
+  return !yerinde(k.bileklik.durum(simdiMs)) || !yerinde(k.solunum.durum(simdiMs));
 }
 
 // a, b'den önce mi gelir?
@@ -45,8 +49,7 @@ bool yerinde(SensorDurumu d) {
 }
 
 bool kullanimda(const Kazazede& k, uint32_t simdiMs) {
-  return k.olculdu || yerinde(k.bileklik.durum(simdiMs)) || yerinde(k.solunum.durum(simdiMs)) ||
-         yerinde(k.maske.durum(simdiMs));
+  return k.olculdu || yerinde(k.bileklik.durum(simdiMs)) || yerinde(k.solunum.durum(simdiMs));
 }
 
 bool kotulesti(Renk simdi, Renk onceki) {
@@ -54,6 +57,7 @@ bool kotulesti(Renk simdi, Renk onceki) {
   if (simdi == Renk::Mor) return onceki != Renk::Mor;
   return simdi == Renk::Sari && onceki == Renk::Yesil;
 }
+
 
 int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint32_t simdiMs,
                 SiraOgesi sira[], const SiraAyarlari& ayar) {
@@ -73,11 +77,14 @@ int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint
       o.sebep = Sebep::IlkBakis;
     } else if (kotulesti(karar.renk, k.ziyaretRengi)) {
       o.sebep = Sebep::Kotulesti;
+    } else if (nefesGeriGeldi(k, simdiMs)) {
+      o.sebep = Sebep::NefesDondu;
     } else if (sensorSorunu(k, simdiMs)) {
       o.sebep = Sebep::Sensor;
     } else {
       if (karar.renk == Renk::Mor) continue;  // morda göz zamanı yok
-      const int32_t gecikme = farkMs(simdiMs, k.sonZiyaretMs) - aralik(karar.renk, ayar);
+      int32_t gecikme = farkMs(simdiMs, k.sonZiyaretMs) - aralik(karar.renk, ayar);
+      if (k.gozHemen) gecikme = farkMs(simdiMs, k.sonZiyaretMs);  // merkez yeniden açıldı
       if (gecikme < 0) continue;  // göz zamanı gelmedi
       o.sebep = Sebep::Goz;
       o.gecikmeMs = gecikme;
@@ -113,7 +120,7 @@ int32_t kalanSureMs(const Kazazede kazazedeler[], int adet, uint32_t simdiMs,
     const Renk renk = kazazedeKarari(k, simdiMs).renk;
     if (renk == Renk::Mor) continue;  // morda göz zamanı yok
     int32_t kalan = aralik(renk, ayar) - farkMs(simdiMs, k.sonZiyaretMs);
-    if (kalan < 0) kalan = 0;
+    if (kalan < 0 || k.gozHemen) kalan = 0;
     if (en < 0 || kalan < en) en = kalan;
   }
   return en;

@@ -39,7 +39,11 @@ Deger solunum(const Bulgular& b, const Esikler& e) {
   if (b.nefesAliyor == Cevap::Bilinmiyor) return {Adim::Solunum, Durum::Bilinmiyor};
   // -1 ölçülmedi demek. 0 ise "nefes alıyor" bilgisiyle çelişir: yeniden ölçülmeli.
   if (b.solunumHizi <= 0) return {Adim::SolunumHizi, Durum::Bilinmiyor};
-  return {Adim::SolunumHizi, siniflandir(b.solunumHizi, solunumAraligi(b.yas, e))};
+  const Deger hiz = {Adim::SolunumHizi, siniflandir(b.solunumHizi, solunumAraligi(b.yas, e))};
+  if (hiz.durum == Durum::Kritik) return hiz;
+  // JumpSTART: çocukta ve bebekte düzensiz nefes kritik.
+  if (b.nefesDuzensiz && b.yas != Yas::Yetiskin) return {Adim::SolunumDuzeni, Durum::Kritik};
+  return hiz;
 }
 
 Deger dolasim(const Bulgular& b, const Esikler& e) {
