@@ -10,8 +10,8 @@ Kütüphane (`lib/`) sensörü kendisi okumaz, ekrana çizmez, ağ kullanmaz. Ya
 | --- | --- |
 | Kazazede bilekliği | Nabzı, oksijeni ve nefesi ölçer; merkezin verdiği rengi gösterir. |
 | Personel bilekliği | Personele sıradaki kazazedeyi ve ziyaretin sorularını gösterir, titreşir, QR gösterir. |
-| Göz modülü | Gözlüğe takılı kamera; göz bebeğinin ışığa tepkisini ölçer. |
-| Merkez (Raspberry Pi) | Wi-Fi ağını kurar; rengi hesaplar, sırayı tutar, kaydı yazar; tabloyu, grafikleri ve QR'ı gösterir. |
+| Göz modülü | Gözlüğe takılı kamera, her kazazedede bir tane; göz bebeğinin ışığa tepkisini zamanı gelince kendiliğinden ölçer. |
+| Merkez (Raspberry Pi) | Wi-Fi ağını kurar; rengi hesaplar, sırayı tutar, kaydı yazar; tabloyu, grafikleri, QR'ı ve eski olayları gösterir. |
 
 Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkisi. Bir değer kritikse kırmızı, üçü de normalse yeşil, üçünde de yaşam belirtisi yoksa mor, diğer durumlarda sarı; bir değer eksikse ve kritik değer yoksa belirsiz. Çocukta ve bebekte düzensiz nefes de kritiktir. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
 
@@ -76,5 +76,5 @@ Cihazlar: bileklikler ve göz modülü PlatformIO ile derlenip yüklenir; merkez
 
 ## Durum
 
-- **Hazır:** Kütüphane, simülatör ve ekran önizlemesi bilgisayarda çalışıyor. Cihazların yazılımı yazıldı: bileklikler ve göz modülü ESP32 için derlendi, merkez Linux'ta derlendi; hepsi bilgisayarda sahte parçalarla denendi.
-- **Henüz yok:** Gerçek cihazlarda deneme. Sensörlerin sınırları gerçek sinyalle ayarlanacak.
+- **Hazır:** Kütüphane, simülatör ve ekran önizlemesi bilgisayarda çalışıyor. Cihazların yazılımı yazıldı: bileklikler ve göz modülü ESP32 için derlendi, merkez Linux'ta derlendi; hepsi bilgisayarda sahte parçalarla denendi. Merkezin programı Raspberry Pi 4'te ve 7" ekranında örnek verilerle çalıştırıldı.
+- **Henüz yok:** Bileklikler ve göz modülüyle gerçek deneme. Sensörlerin sınırları gerçek sinyalle ayarlanacak.

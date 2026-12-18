@@ -1,16 +1,17 @@
 // Göz modülünün yazılımı (ESP32-CAM, AI-Thinker).
 //
-// Modül bir gözlüğün içindedir. Personel gözlüğü kazazedeye takar (lastik kapak göze
-// oturur), göz kapalıysa kapağı elle açar ve düğmeye basar:
+// Modül bir gözlüğün içindedir; her kazazedede bir tane vardır ve ATT gelene kadar takılı
+// kalır. Personel gözlüğü bileklikle birlikte takar (lastik kapak göze oturur). Ölçme
+// zamanını merkez seçer: modüle "ölç" mesajı (GozIste) gönderir. Düğmeye basınca da ölçer.
 //   1. Kızılötesi LED'ler yanar. Göz kızılötesini görmez, göz bebeği değişmez.
 //   2. Yarım saniye kamera ışığa alışır, resimler atılır.
 //   3. 1 saniye ışıksız resim çekilir (göz bebeğinin ilk çapı).
 //   4. Beyaz LED yanar, 1 saniye daha resim çekilir (göz bebeği küçülür).
 //   5. LED'ler söner; sonuç (lib/sensor/gozbebegi.h) merkeze gönderilir.
-// Merkez sonucu o an sürmekte olan ziyarete yazar; personel bilekliği kendiliğinden sonraki
-// sayfaya geçer. Ölçüm güvenilir değilse (göz kırpıldı, modül kaydı) sonuç "Bilinmiyor"
-// olur; merkez bunu yok sayar, sayfa geçmez, kartın kırmızı LED'i hızlı yanıp söner:
-// personel yeniden ölçer.
+// Ölçüm güvenilir değilse (göz kapalı ya da kırpıldı, gözlük kaydı) sonuç "Bilinmiyor"
+// olur; o da gönderilir, merkez eski sonucu değiştirmez, 15 saniye sonra yeniden ister.
+// 1 dakika ölçülemezse merkez personeli çağırır: personel göz kapağını elle açar, gözlüğü
+// düzeltir.
 //
 // Kartın kırmızı LED'i: ölçüm sürerken yanar. Sonuç gidince söner. Ölçülemediyse ya da ağ
 // yoksa 2 saniye hızlı yanıp söner. Beklerken ağ yoksa yavaş yanıp söner.
@@ -155,30 +156,54 @@ void setup() {
   agiBaslat();
 }
 
+// Merkez bu modüle "ölç" dedi mi? Bekleyen bütün mesajlar okunur: ölçüm sürerken gelen eski
+// istekler de bitsin, arka arkaya iki kez ölçülmesin.
+bool olcDenildi() {
+  bool istendi = false;
+  uint8_t m[kMesajEnFazlaBayt];
+  int n = gelenMesaj(m);
+  while (n > 0) {
+    MesajTuru tur = MesajTuru::GozIste;
+    int kit = 0;
+    int kazazede = -1;
+    if (baslikOku(m, n, tur, kit, kazazede) && tur == MesajTuru::GozIste && kit == kKitNo &&
+        kazazede == kKazazedeNo) {
+      istendi = true;
+    }
+    n = gelenMesaj(m);
+  }
+  return istendi;
+}
+
+void olcVeGonder() {
+  const GozTepkisi sonuc = olc();
+  olcDenildi();  // ölçüm sürerken gelen istekler atılır
+  // Mesaj kaybolursa diye üç kez gönderilir. Arada bekleme kısa: merkez üçünü de aynı ölçüm
+  // sayar, sonuç değişmez.
+  uint8_t m[kMesajEnFazlaBayt];
+  const int n = gozMesaji(kKitNo, kKazazedeNo, sonuc, m);
+  for (int i = 0; i < 3; ++i) {
+    merkezeGonder(m, n);
+    delay(50);
+  }
+  kirmizi(false);
+  if (sonuc == GozTepkisi::Bilinmiyor || !agaBagli()) yanipSon(2000);
+}
+
 void loop() {
   // Beklerken ağ yoksa kırmızı LED yavaş yanıp söner.
   kirmizi(!agaBagli() && millis() % 1000 < 500);
 
+  if (olcDenildi()) {
+    olcVeGonder();
+    return;
+  }
   if (digitalRead(kDugme) != LOW) {
     delay(10);
     return;
   }
   delay(30);  // düğmenin titremesi geçsin
   if (digitalRead(kDugme) != LOW) return;
-
-  const GozTepkisi sonuc = olc();
-  if (sonuc == GozTepkisi::Bilinmiyor || !agaBagli()) {
-    yanipSon(2000);  // yeniden ölçülmeli
-  } else {
-    // Mesaj kaybolursa diye üç kez gönderilir; merkez aynı sonucu yeniden yazar, bir şey
-    // değişmez.
-    uint8_t m[kMesajEnFazlaBayt];
-    const int n = gozMesaji(kKitNo, sonuc, m);
-    for (int i = 0; i < 3; ++i) {
-      merkezeGonder(m, n);
-      delay(50);
-    }
-    kirmizi(false);
-  }
+  olcVeGonder();
   while (digitalRead(kDugme) == LOW) delay(10);  // düğme bırakılana kadar bekle
 }

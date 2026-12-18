@@ -24,5 +24,8 @@ void saniyeIsle(Canta& canta, uint32_t simdiMs) {
   herkeseGonder(m, canta.ekranMesajiHazirla(simdiMs, m));
   herkeseGonder(m, canta.yanipSonMesajiHazirla(simdiMs, m));
   herkeseGonder(m, canta.degerMesajiHazirla(simdiMs, m));
-  for (int i = 0; i < kKitBoyu; ++i) herkeseGonder(m, canta.durumMesajiHazirla(i, simdiMs, m));
+  for (int i = 0; i < kKitBoyu; ++i) {
+    herkeseGonder(m, canta.durumMesajiHazirla(i, simdiMs, m));
+    herkeseGonder(m, canta.gozIsteMesajiHazirla(i, simdiMs, m));
+  }
 }

@@ -1,9 +1,9 @@
 // Haberleşme: kitin parçaları arasında giden mesajlar.
 //
-// Kitte çanta ünitesi (motor ve kayıt burada çalışır), kol ünitesi (personelin ekranı), göz
-// modülü (personelin elinde, göz tepkisini ölçer) ve her kazazede için bileklik (nabız,
-// oksijen, düğme) ve solunum sensörü var. Hepsi yalnız çanta ünitesiyle konuşur;
-// birbirleriyle konuşmazlar.
+// Kitte çanta ünitesi (motor ve kayıt burada çalışır), kol ünitesi (personelin ekranı) ve
+// her kazazede için bileklik (nabız, oksijen, düğme), solunum sensörü ve göz modülü
+// (gözlükte, göz tepkisini ölçer) var. Hepsi yalnız çanta ünitesiyle konuşur; birbirleriyle
+// konuşmazlar.
 //
 // Kablosuz yöntem (malzeme listesindeki sistem): merkezin kurduğu Wi-Fi ağında UDP (bkz.
 // donanim/README.md). Bir mesaj en çok 250 bayt (eski öneri ESP-NOW'un sınırı; kalabilir).
@@ -11,8 +11,8 @@
 // Bu yüzden bilgisayarda test edilir.
 //
 // Eşleşme (proje kararı): kit hazırlanırken her cihaza kitin numarası, sensörlere bir de
-// kazazede numarası yazılır. Bir kazazedenin bilekliği ve solunum sensörü aynı numarayı
-// taşır (ör. H03'ün ikisi de 3. kazazede). Her mesajda kit numarası var; çanta başka
+// kazazede numarası yazılır. Bir kazazedenin bilekliği, solunum sensörü ve göz modülü aynı
+// numarayı taşır (ör. H03'ün üçü de 3. kazazede). Her mesajda kit numarası var; çanta başka
 // kitin mesajını yok sayar. Aynı yerde çalışan iki kit böylece karışmaz.
 //
 // Zaman: cihazlar saat göndermez. Çanta, mesajın geldiği anı okumanın zamanı sayar.
@@ -33,8 +33,7 @@
 //     Solunum     solunum sensörü → çanta, saniyede bir ve her nefeste: takılı, nefes
 //     Dugme       bileklik → çanta: personel bilekliğin düğmesine bastı, ziyaret başlar
 //     Giris       kol → çanta: cevaplanan ekran, giriş, yaş grubu (yalnız Tur girişinde okunur)
-//     Goz         göz modülü → çanta: göz tepkisi. Kazazede 255: modül kimin gözünü ölçtüğünü
-//                 bilmez; çanta sonucu sürmekte olan ziyarete yazar.
+//     Goz         göz modülü → çanta: göz tepkisi; 0 = ölçemedi (göz kapalı, gözlük kaymış)
 //     Oyku        kol → çanta: öykü, var mı
 //     Bakilmamis  kol → çanta: bakılmamış kazazede var mı (kazazede 255)
 //     QrIste      kol → çanta: QR metni iste (kazazede 255 = olay özeti)
@@ -47,6 +46,7 @@
 //                 nefes alıyor mu, bilekliğin ve solunum sensörünün durumu
 //     Durum       çanta → bileklik, saniyede bir, kullanımdaki her bilekliğe: Degerler'deki
 //                 değerler ve ziyaret sürüyor mu. Bileklik rengi ve değerleri gösterir.
+//     GozIste     çanta → göz modülü: bu kazazedenin gözünü şimdi ölç
 
 #pragma once
 
@@ -70,7 +70,8 @@ enum class MesajTuru {
   TestIste,
   Degerler,
   Goz,
-  Durum
+  Durum,
+  GozIste
 };
 
 constexpr int kKitBoyu = 10;  // kitteki bileklik: en çok 10 kazazede
@@ -124,7 +125,8 @@ int ekranMesaji(int kitNo, const EkranBilgisi& e, uint8_t m[]);
 int yanipSonMesaji(int kitNo, int kazazede, uint8_t m[]);
 int testIsteMesaji(int kitNo, int kazazede, uint8_t m[]);  // kazazede -1 = test bitti
 int degerMesaji(int kitNo, int kazazede, const Degerler& d, uint8_t m[]);
-int gozMesaji(int kitNo, GozTepkisi g, uint8_t m[]);
+int gozMesaji(int kitNo, int kazazede, GozTepkisi g, uint8_t m[]);
+int gozIsteMesaji(int kitNo, int kazazede, uint8_t m[]);
 int durumMesaji(int kitNo, int kazazede, const Degerler& d, bool ziyarette, uint8_t m[]);
 
 // Uzunluğu uzunluk bayt olan bir QR metni kaç parçada gider.

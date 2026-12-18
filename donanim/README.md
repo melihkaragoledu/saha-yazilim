@@ -14,7 +14,7 @@ birbirleriyle değil, yalnız merkezle konuşur.
 |---|---|---|---|
 | Kazazede bilekliği | kazazede başına 1 (en çok 10) | XIAO ESP32S3, MAX30102, ADS1115 + iki NTC termistörlü kanül (burun ve ağız), 1,3" ekran, 8'li LED şerit, titreşim motoru, düğme, pil | Nabız, oksijen ve nefesi ölçer, merkeze gönderir. Merkezden gelen rengi ekranda ve LED'lerde gösterir. Düğmesine basılınca ziyaret başlar. |
 | Personel bilekliği | 1 | Kazazede bilekliğinin aynısı, sensörsüz (nabız sensörü, ADS1115 ve kanül jakı takılmaz) | Eski tasarımdaki "kol ünitesi": personele sıradaki kazazedeyi söyler ("H-03'e git"), ziyaretin ekranlarını gösterir, titreşir, ATT için QR gösterir. |
-| Göz modülü | 1 | ESP32-CAM, 2 kızılötesi LED, beyaz LED, düğme, pil; gözlüğe takılı | Düğmeye basılınca göz bebeğinin ışığa tepkisini ölçer, sonucu merkeze gönderir. |
+| Göz modülü | kazazede başına 1 (en çok 10) | ESP32-CAM, 2 kızılötesi LED, beyaz LED, düğme, pil; gözlüğe takılı | Merkez isteyince (kırmızıda 5, yeşilde 15 dakikada bir) göz bebeğinin ışığa tepkisini kendiliğinden ölçer, sonucu merkeze gönderir. Düğmesine basınca da ölçer. |
 | Merkez | 1 | Raspberry Pi 4, 7" dokunmatik ekran, powerbank | Kitin Wi-Fi ağını kurar. Eski tasarımdaki "çanta ünitesi"nin işini yapar: rengi hesaplar, sırayı tutar, kaydı SD karta yazar. Ekranda kazazede tablosunu, grafikleri ve QR'ı gösterir. |
 
 Hangi kod nerede çalışır:
@@ -38,8 +38,9 @@ Hangi kod nerede çalışır:
   merkezde. Renk tek yerde hesaplanınca bileklik, kayıt ve ATT'nin özeti hep aynı rengi
   gösterir. Bileklik rengi saniyede bir merkezden alır. Elektronik ekibi uygun buldu (11 Aralık).
 - **Göz modülü sonucu doğrudan merkeze gönderir** (listede: bilekliğe). Bütün cihazlar zaten
-  merkezin ağında. Göz modülü hangi kazazedeyi ölçtüğünü bilmez; merkez sonucu o an sürmekte
-  olan ziyarete yazar (bkz. `lib/haber/mesaj.h`). Elektronik ekibi uygun buldu (11 Aralık).
+  merkezin ağında (bkz. `lib/haber/mesaj.h`). Elektronik ekibi uygun buldu (11 Aralık).
+- **Her kazazedeye ayrı göz modülü** (listede: 1 tane; 19 Aralık kararı). Modül bileklikle
+  aynı numarayı taşır, ATT gelene kadar takılı kalır; göz de otomatik ölçülmüş olur.
 - **QR personel bilekliğinde ve merkez ekranında gösterilir** (listede: kazazede bilekliğinde).
   Bu, 10 Aralık 2026 kararı. Personel bilekliğinin ekranı küçük (1,3"); telefon okuyamazsa
   merkezin 7" ekranındaki QR kullanılır.
@@ -105,19 +106,26 @@ Yazı sığmazsa küçülür; en küçük harfle de sığmazsa iki satıra böl�
 
 ## Göz modülü
 
-Modül gözlüğe takılıdır. Personel gözlüğü kazazedeye takar; göz kapalıysa göz kapağını
-parmağıyla açık tutar ve düğmeye basar. Ölçüm yaklaşık 2,5 saniye sürer; bu sırada gözlük
-oynatılmamalı:
+Modül gözlüğe takılıdır. Personel gözlüğü ilk ziyarette bileklikle birlikte takar; gözlük
+ATT gelene kadar takılı kalır. Ölçme zamanını merkez seçer ve modüle "ölç" mesajı gönderir:
+kırmızıda ve belirsizde 5, sarıda ve yeşilde 15 dakikada bir; nefes ya da nabız durunca ve
+renk kötüleşince hemen. Ölçüm yaklaşık 2,5 saniye sürer; bu sırada gözlük oynatılmamalı:
 
 1. Kızılötesi LED'ler yanar (göz kızılötesini görmez, göz bebeği değişmez). Yarım saniye
    kamera ışığa alışır.
 2. 1 saniye ışıksız resim çekilir: göz bebeğinin ilk çapı.
 3. Beyaz LED yanar, 1 saniye daha resim çekilir: göz bebeği küçülür.
-4. Sonuç merkeze gider. Personel bilekliği kendiliğinden sonraki sayfaya geçer.
+4. Sonuç merkeze gider. Ziyaret sürüyorsa personel bilekliği kendiliğinden sonraki sayfaya
+   geçer.
 
 Kartın kırmızı LED'i: ölçüm sürerken yanar, sonuç gidince söner. Ölçülemediyse (göz
-kırpıldı, modül kaydı, göz bebeği bulunamadı) ya da ağ yoksa 2 saniye hızlı yanıp söner:
-personel yeniden ölçer. Beklerken ağ yoksa yavaş yanıp söner.
+kapalı, modül kaydı, göz bebeği bulunamadı) ya da ağ yoksa 2 saniye hızlı yanıp söner.
+Beklerken ağ yoksa yavaş yanıp söner.
+
+Ölçülemezse modül merkeze "ölçemedim" der; merkez 15 saniye sonra yeniden ister. 1 dakika
+ölçülemezse personeli çağırır ("Gözü ölçülemedi, gözlüğüne bak"): personel göz kapağını elle
+açar, gözlüğü düzeltir. Gözü kapalı kazazedede modülün kendiliğinden ölçüp ölçemeyeceği
+gerçek cihazla denenmedi.
 
 Karar (ayrıntı ve kaynaklar `lib/sensor/gozbebegi.h`'de). Sağlıklı yetişkinde göz bebeği
 ışıkta ortalama %35 küçülür, küçülme ortalama 0,23 saniyede başlar, ortalama hız saniyede
@@ -144,13 +152,16 @@ Modülün yapımı için öneriler (elektronik tarafıyla kesinleşecek):
 
 ## Merkezin ekranı
 
-Merkezin 7" ekranında dört sayfa var (`merkez/ekran.h`):
+Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
 - **Tablo:** Solda renklere göre kazazede sayısı ve personelin gideceği kazazede (tabloda
   satırı da beyaz çerçeveli). Biri kötüleştiyse ya da ona hiç bakılmadıysa kutu onun
-  renginde, başlığı "İLK GİDİLECEK". Yalnız kontrol zamanı geldiyse koyu, başlığı "SIRADAKİ
+  renginde, başlığı "İLK GİDİLECEK". Yalnız kontrol gerekiyorsa (sensörü çıktı, gözü ölçülemedi) koyu, başlığı "SIRADAKİ
   KONTROL"; kırmızılara bakıldığı da yazar. Şu an gidilecek kimse yoksa
-  sıradaki kontrolün kimde ve kaç dakika sonra olduğu yazar. Altında personelin şu an kimin yanında olduğu. Sağda kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen,
-  nefes, göz tepkisi, son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
+  sıradaki göz ölçümünü hangi modülün, kaç dakika sonra yapacağı yazar ("otomatik"). Altında
+  personelin şu an kimin yanında olduğu. Sağda kullanımdaki her bileklik bir satır: numarası
+  ve rengi, nabız, oksijen, nefes, göz tepkisi. Son sütunda beyaz yazı modülün kendiliğinden
+  ölçeceği zaman ("Göz · 3 dk sonra"), turuncu yazı personelin gideceği sebeptir ("Nefesi
+  durdu", "Göz ölçülemedi"); altında son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
   turuncu yazar (ör. "Bileklik yerinde değil"). Sağ üstte "Yeni olay" düğmesi.
 - **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), öykü
   ve sensörlerin durumu. Nabız, nefes ve oksijen birer satır: solda değer ve durumu (normal,
@@ -165,6 +176,10 @@ Merkezin 7" ekranında dört sayfa var (`merkez/ekran.h`):
   tabloyu boşaltır. Arşiv yazılamazsa hiçbir şey silinmez, sayfada yazar. Bileklikler
   kazazedelerden çıkarılmış olmalı. "Vazgeç" tabloya döner. Düğmeler birbirinden uzak:
   yanlışlıkla iki kez dokunmak yeni olay başlatmaz.
+- **Eski olaylar:** "Yeni olay" sayfasının sağ altındaki düğmeyle açılır. Arşivdeki olaylar,
+  en yeni önce: numarası, kazazede sayısı, kaydın süresi ve renkler (pilli saat olmadığı için
+  tarih yok). Birine dokununca o olayın tablosu, satıra dokununca o kazazedenin bütün olay
+  boyunca grafikleri açılır. Yalnız bakılır: dosyalar ve süren olay değişmez. QR'ı yoktur.
 - **Gizlilik:** 5 dakika dokunulmazsa ekran tabloya döner (personel bilekliğindeki QR da
   5 dakikada kapanır).
 
@@ -184,7 +199,8 @@ Merkezin programı PlatformIO ile değil, Raspberry Pi'nin kendisinde derlenir:
    İlk derlemede ESP32 araçlarını kendisi indirir; diskte 5-6 GB yer tutar. Üç cihazın
    yazılımı da 11 Aralık 2026'da hatasız ve uyarısız derlendi.
 2. `ortak/ayar.h` açılır: kit numarası, bilekliğin numarası (`kKazazedeNo`: 0 = H01 ...
-   9 = H10) ve Wi-Fi şifresi yazılır. Her bileklik farklı numarayla yüklenir.
+   9 = H10) ve Wi-Fi şifresi yazılır. Her bileklik farklı numarayla yüklenir. Göz modülü de
+   aynı kazazedenin bilekliğiyle aynı numarayla yüklenir.
 3. Bileklik USB ile bağlanır, `donanim` klasöründe:
    `pio run -e bileklik -t upload` (kazazede bilekliği) ya da
    `pio run -e personel -t upload` (personel bilekliği).

@@ -33,8 +33,8 @@ const char* sebepYazisi(Sebep s) {
     case Sebep::NefesDondu: return "Nefesi geri geldi";
     case Sebep::IlkBakis: return "İlk bakış yapılmadı";
     case Sebep::YeniKazazede: return "Boş bilekliği tak, düğmesine bas";
-    case Sebep::Sensor: return "Sensörü yerine tak";
-    default: return "Göz tepkisini yeniden ölç";
+    case Sebep::Sensor: return "Sensörlerini kontrol et";
+    default: return "Gözü ölçülemedi, gözlüğüne bak";
   }
 }
 
@@ -396,7 +396,7 @@ void KolUnitesi::bekleSayfasi() {
   if (e_.kalanSn >= 0) {
     int dakika = (e_.kalanSn + 59) / 60;  // yukarı yuvarlanır
     if (dakika < 1) dakika = 1;
-    std::snprintf(g_.satir1, kSatirBoyu, "Sıradaki göz ölçümü %d dk sonra", dakika);
+    std::snprintf(g_.satir1, kSatirBoyu, "Göz %d dk sonra otomatik ölçülür", dakika);
   } else {
     satirYaz(g_.satir1, "Gidilecek kazazede yok");
   }
@@ -430,13 +430,13 @@ void KolUnitesi::soruSayfasi() {
       dugmeEkle(Is::Menu, "Menü");
       return;
     case Ekran::SensorTak:
-      satirYaz(g_.satir1, "Bilekliği ve solunum sensörünü tak");
+      satirYaz(g_.satir1, "Bileklik, kanül ve gözlüğü tak");
       satirYaz(g_.satir2, "Ölçüm başlayınca ekran kendiliğinden geçer");
       break;
     case Ekran::GozOlc:
-      satirYaz(g_.satir1, "Göz tepkisini ölç");
-      satirYaz(g_.satir2, "Gözlüğü tak, göz kapağını elle aç");
-      satirYaz(g_.satir3, "Düğmeye bas, sonuç gelince geçer");
+      satirYaz(g_.satir1, "Göz ölçülüyor");
+      satirYaz(g_.satir2, "Göz kapalıysa kapağını elle aç");
+      satirYaz(g_.satir3, "Sonuç gelince geçer");
       break;
     default:  // Olcuyor
       satirYaz(g_.satir1, "Ölçülüyor, bekle");
@@ -449,7 +449,7 @@ void KolUnitesi::soruSayfasi() {
 
 void KolUnitesi::uyariSayfasi() {
   g_.kazazede = e_.siraKazazede;
-  g_.renk = Renk::Kirmizi;
+  g_.renk = e_.siraRenk;  // kırmızı; nefesi ve nabzı duran, göz ölçümüyle mor da olabilir
   if (e_.sebep == Sebep::NefesDurdu) {
     std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NEFESİ DURDU", e_.siraKazazede + 1);
   } else if (e_.sebep == Sebep::NabizDurdu) {

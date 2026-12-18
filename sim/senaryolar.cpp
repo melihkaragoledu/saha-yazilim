@@ -38,8 +38,9 @@ Senaryo deprem() {
   v.push_back(kazazede("başı kanıyor", Yas::Yetiskin, fizyoloji(18, 112, 97)));
   v.back().oyku = oyku(Oyku::Dusme) + oyku(Oyku::KafaCarpmasi);
 
-  // Kırmızı: nefes yok.
+  // Kırmızı: nefes yok. Baygın, gözü kapalı: göz modülü kendiliğinden ölçemez.
   v.push_back(kazazede("nefes almıyor", Yas::Yetiskin, fizyoloji(0, 38, 75, GozTepkisi::Zayif)));
+  v.back().gozKapali = true;
   v.back().oyku = oyku(Oyku::Enkaz);
 
   // İç kanama: 6. dakikadan 20. dakikaya nefes ve nabız yükselir, oksijen düşer;
@@ -64,7 +65,7 @@ Senaryo deprem() {
   v.back().oyku = oyku(Oyku::Enkaz);
 
   // Sarı (nefes 24); 18. dakikada nefesi durur (kırmızı). 21. dakikada nabzı da durur,
-  // göz tepkisi kaybolur: personel gözü sonraki ziyarette ölçünce mor.
+  // göz tepkisi kaybolur: göz modülü ölçünce mor.
   {
     SanalKazazede k = kazazede("göğsü ezilmiş", Yas::Yetiskin, fizyoloji(24, 108, 94));
     k.degis(dakika(18), dakika(18), fizyoloji(0, 108, 94));

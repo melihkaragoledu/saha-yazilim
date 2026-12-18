@@ -23,7 +23,6 @@ bool Canta::mesajAl(const uint8_t m[], int uzunluk, uint32_t simdiMs) {
     testKazazede_ = kazazede;  // -1: test bitti
     return true;
   }
-  if (tur == MesajTuru::Goz) return goz(m, simdiMs);
 
   if (kazazede < 0 || kazazede >= kKitBoyu) return false;  // kitte olmayan kazazede
   switch (tur) {
@@ -36,6 +35,8 @@ bool Canta::mesajAl(const uint8_t m[], int uzunluk, uint32_t simdiMs) {
       return giris(kazazede, m, simdiMs);
     case MesajTuru::Oyku:
       return oyku(kazazede, m);
+    case MesajTuru::Goz:
+      return goz(kazazede, m, simdiMs);
     default:
       return false;  // çantaya gelmeyen tür: Ekran, QrParca, YanipSon
   }
@@ -84,11 +85,19 @@ bool Canta::giris(int kazazede, const uint8_t m[], uint32_t simdiMs) {
   return true;
 }
 
-bool Canta::goz(const uint8_t m[], uint32_t simdiMs) {
+bool Canta::goz(int kazazede, const uint8_t m[], uint32_t simdiMs) {
   GozTepkisi g = GozTepkisi::Bilinmiyor;
   if (!gozOku(m, g)) return false;
-  if (!ziyaretSuruyor()) return false;
-  ziyaret_->goz(g, simdiMs);
+  Kazazede& k = kit_[kazazede];
+  const bool ayniOlcum = k.gozHaberVar && farkMs(simdiMs, k.gozHaberMs) < 1000;
+  k.gozHaberVar = true;
+  k.gozHaberMs = simdiMs;
+  if (ziyaretSuruyor() && kazazede == ziyaretKazazede_) {
+    ziyaret_->goz(g, simdiMs);
+    return true;
+  }
+  if (!k.olculdu) return false;  // ilk ziyaretin göz adımında yeniden ölçülür
+  if (!ayniOlcum) gozSonucuYaz(k, g, simdiMs);
   return true;
 }
 
@@ -111,7 +120,10 @@ void Canta::saniye(uint32_t simdiMs) {
 void Canta::yeniOlay() {
   ziyaret_.reset();  // önce ziyaret: kazazedeye bağlı
   ziyaretKazazede_ = -1;
-  for (int i = 0; i < kKitBoyu; ++i) kit_[i] = Kazazede();
+  for (int i = 0; i < kKitBoyu; ++i) {
+    kit_[i] = Kazazede();
+    gozIstendi_[i] = false;
+  }
   bakilmamisVar_ = false;
   qrYazi_[0] = '\0';
   qrUzunluk_ = 0;
@@ -221,6 +233,21 @@ int Canta::durumMesajiHazirla(int kazazede, uint32_t simdiMs, uint8_t m[]) const
   if (!kullanimda(kit_[kazazede], simdiMs)) return 0;
   const bool ziyarette = ziyaretSuruyor() && ziyaretKazazede_ == kazazede;
   return durumMesaji(kitNo_, kazazede, degerler(kazazede, simdiMs), ziyarette, m);
+}
+
+int Canta::gozIsteMesajiHazirla(int kazazede, uint32_t simdiMs, uint8_t m[]) {
+  if (kazazede < 0 || kazazede >= kKitBoyu) return 0;
+  int32_t tekrar = kGozTekrarMs;
+  if (ziyaretSuruyor() && kazazede == ziyaretKazazede_) {
+    if (ziyaret_->ekran() != Ekran::GozOlc) return 0;
+    tekrar = kGozZiyaretTekrarMs;
+  } else if (!gozIstenmeli(kit_[kazazede], simdiMs)) {
+    return 0;
+  }
+  if (gozIstendi_[kazazede] && farkMs(simdiMs, gozIstekMs_[kazazede]) < tekrar) return 0;
+  gozIstendi_[kazazede] = true;
+  gozIstekMs_[kazazede] = simdiMs;
+  return gozIsteMesaji(kitNo_, kazazede, m);
 }
 
 int Canta::qrParcaAdedi() const { return qrParcaSayisi(qrUzunluk_); }

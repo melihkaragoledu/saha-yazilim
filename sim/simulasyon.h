@@ -9,9 +9,11 @@
 //   1. Sahnedeki kazazedelerin sensörleri okuma mesajı gönderir (sanal.h).
 //   2. Çanta ünitesi kitteki her kazazedeyi ve sürmekte olan ziyareti günceller, kol
 //      ünitesine ekran bilgisini gönderir.
+//      Göz ölçme zamanı gelen kazazedenin göz modülüne "ölç" der; modül 3 saniye sonra
+//      sonucu gönderir. Gözü kapalıysa ölçemez (gozKapali).
 //   3. Sanal personel çalışır: kol ünitesinin gösterdiği sıradaki kazazedeye yürür,
 //      bilekliğin düğmesine basıp ziyareti başlatır. Kol ünitesinin ekranına göre yaş
-//      grubunu seçer, sensörleri takar, göz modülüyle göz tepkisini ölçer; yeni
+//      grubunu seçer, sensörleri ve gözlüğü takar; göz kapalıysa kapağını elle açar; yeni
 //      kazazedenin öyküsünü işaretler. Yerinden çıkmış sensörü görürse yerine takar.
 //   4. Renk değişimleri günlüğe yazılır.
 // ATT gelince simülasyon biter; kayıt ve QR metinleri o anki kitten alınır.
@@ -37,7 +39,8 @@ struct SimAyarlari {
   uint32_t attMs = 30 * 60000u;          // ATT'nin geldiği an
   int32_t yurumeMs = 15000;              // iki kazazede arası yürüme
   int32_t cevapMs = 4000;                // bir düğmeye basma, yaş grubunu seçme
-  int32_t gozOlcmeMs = 10000;            // göz modülüyle göz tepkisini ölçme
+  int32_t gozOlcmeMs = 10000;            // kapalı göz kapağını elle açıp ölçtürme
+  int32_t modulMs = 3000;                // göz modülünün bir ölçümü
   int32_t sensorTakmaMs = 20000;         // bileklik ve solunum sensörünü takma
   int32_t duzeltmeMs = 10000;            // çıkan sensörü yerine takma
   int32_t enUzunBeklemeMs = 2 * 60000;   // "ölçülüyor" ekranında en çok bu kadar beklenir
@@ -98,6 +101,7 @@ class Simulasyon {
  private:
   enum class Is { Bos, Yolda, Duzeltiyor, Ziyarette };
 
+  void gozModulleri(uint32_t t);
   void personel(uint32_t t);
   void ziyaretBaslat(uint32_t t, bool yeni);
   void ziyaretiBitir(uint32_t t, OlayTuru tur);
@@ -115,6 +119,8 @@ class Simulasyon {
   SimAyarlari ayar_;
   SanalKazazede sahne_[kSahneEnFazla];
   SanalSensorler sensor_[kSahneEnFazla];
+  bool gozOlcuyor_[kSahneEnFazla] = {};       // göz modülü ölçüyor
+  uint32_t gozBitisMs_[kSahneEnFazla] = {};   // ölçümün biteceği an
   int bileklik_[kSahneEnFazla];  // sahnedeki kazazedenin bilekliği
   int adet_;
   Canta canta_;

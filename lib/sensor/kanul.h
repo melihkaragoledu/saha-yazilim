@@ -84,6 +84,7 @@ class Kanul {
 
   SensorDurumu durum(uint32_t simdiMs) const;
   Cevap nefesAliyor() const;  // triyaj motorundaki Bulgular::nefesAliyor
+  bool nefesSezildi() const { return oturumNefes_ > 0; }  // takıldığından beri en az bir nefes
   int solunumHizi() const;    // en son ölçülen dakikadaki nefes; -1 = henüz yok ya da nefes yok
   bool tamam() const;         // bir değer var: nefes hızı ölçüldü ya da nefes yok
   bool duzensiz() const;      // son biten dakikada nefes düzensizdi (nefes yokken false)

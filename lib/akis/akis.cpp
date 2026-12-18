@@ -150,6 +150,13 @@ void dakikaIsle(Kazazede& k, uint32_t simdiMs) {
   anlikDegerleriEkle(k, simdiMs);
 }
 
+// Kazazede nefes alıyor mu? Kanül daha karar vermediyse sezdiği tek nefes de yeter: karar
+// çıkmadan nefes durursa da personel çağrılsın (nefesVardi).
+bool nefesGorundu(const Kazazede& k) {
+  if (k.bulgular.nefesAliyor == Cevap::Bilinmiyor) return k.solunum.nefesSezildi();
+  return k.bulgular.nefesAliyor == Cevap::Evet;
+}
+
 }  // namespace
 
 // Kayıttaki değerler ve sensörlerin şu anki değerleri (renk bekletilmeden).
@@ -175,10 +182,23 @@ const DakikaKaydi& Gecmis::kayit(int i) const {
 
 void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs) {
   kaydaYaz(k, simdiMs);
-  if (k.bulgular.nefesAliyor == Cevap::Evet) k.nefesVardi = true;
+  if (nefesGorundu(k)) k.nefesVardi = true;
   if (k.bulgular.nabizVar == Cevap::Evet) k.nabizVardi = true;
   renkFiltrele(k, simdiMs);  // dakika kaydına bekletilmiş renk girer
   dakikaIsle(k, simdiMs);
+}
+
+void gozSonucuYaz(Kazazede& k, GozTepkisi g, uint32_t simdiMs) {
+  if (g == GozTepkisi::Bilinmiyor) return;
+  const GozTepkisi eski = k.bulgular.gozTepkisi;
+  if (eski != GozTepkisi::Bilinmiyor && g != eski && g != k.gozAday) {
+    k.gozAday = g;  // göz zamanı da kalkmaz: modül yeniden ölçer
+    return;
+  }
+  k.gozAday = GozTepkisi::Bilinmiyor;
+  k.bulgular.gozTepkisi = g;
+  k.gozMs = simdiMs;
+  k.gozHemen = false;
 }
 
 Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs) {
@@ -298,10 +318,12 @@ void Ziyaret::bitir(uint32_t simdiMs) {
   k_.renkFiltresi.farkli = false;
 
   k_.ziyaretteNefesYok = b.nefesAliyor == Cevap::Hayir;
-  k_.nefesVardi = b.nefesAliyor == Cevap::Evet;
+  k_.nefesVardi = nefesGorundu(k_);
   k_.nabizVardi = b.nabizVar == Cevap::Evet;
   k_.olculdu = true;
   k_.sonZiyaretMs = simdiMs;
   k_.gozHemen = false;
+  k_.gozMs = simdiMs;
+  k_.gozAday = GozTepkisi::Bilinmiyor;
   ekran_ = Ekran::Bitti;
 }

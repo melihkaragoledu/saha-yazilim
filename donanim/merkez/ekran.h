@@ -1,8 +1,9 @@
 // Merkezin ekranı (7" dokunmatik, yatay, 1024 × 600). SDL2 ile çizilir, yazılar SDL2_ttf ile.
 //
-// Dört sayfa:
+// Sayfalar:
 //   - Tablo: kitteki kazazedeler, her biri bir satır: bileklik ve renk, nabız, oksijen,
-//     nefes, göz tepkisi, son bakıştan beri geçen süre; sensör sorunu varsa altında.
+//     nefes, göz tepkisi; neye ne zaman bakılacağı ("Göz · 3 dk sonra") ve son bakıştan
+//     beri geçen süre; sensör sorunu varsa altında.
 //     Solda renklere göre sayılar, sıradaki kazazede ("İLK GİDİLECEK": biri kötüleşti ya da
 //     bakılmadı; "SIRADAKİ KONTROL": yalnız kontrol zamanı geldi), sürmekte olan ziyaret ve "Olay
 //     özeti" (QR) düğmesi; sağ üstte "Yeni olay" düğmesi. Bir satıra dokununca o
@@ -14,6 +15,10 @@
 //     metni). Dakikada bir yenilenir (danışman: dinamik QR).
 //   - Yeni olay: "Emin misiniz?" Yanlışlıkla basılmasın diye "Evet" düğmesi "Yeni olay"
 //     düğmesinden uzakta. Evet denince eski olay arşive yazılır, kit boşalır (main.cpp).
+//     Altta "Eski olaylar" düğmesi.
+//   - Eski olaylar: arşivdeki olaylar, en yeni önce; tarih yok (gerçek saat yok), numara var.
+//     Birine dokununca o olayın tablosu, satıra dokununca o kazazedenin grafikleri açılır.
+//     Yalnız bakılır: dosyalar ve süren olay değişmez. Değerler dakika kayıtlarındandır.
 // Gizlilik: 5 dakika dokunulmazsa ekran tabloya döner (personel bilekliğindeki QR de 5
 // dakikada kapanır).
 
@@ -32,12 +37,14 @@ constexpr int kMerkezBoy = 600;
 constexpr int kDenemeX = 430;
 constexpr int kDenemeEn = 400;
 
-enum class MerkezSayfasi { Tablo, Kazazede, Qr, YeniOlay };
+enum class MerkezSayfasi { Tablo, Kazazede, Qr, YeniOlay, EskiOlaylar, EskiTablo, EskiKazazede };
 
 struct EkranSecimi {
   MerkezSayfasi sayfa = MerkezSayfasi::Tablo;
-  int kazazede = -1;       // Kazazede ve QR sayfasının kazazedesi; QR'da -1 = olay özeti
+  int kazazede = -1;       // Kazazede ve QR sayfasının (eski olayda da) kazazedesi; QR'da -1 = olay özeti
   uint32_t dokunmaMs = 0;  // son dokunulan an
+  int eskiYaprak = 0;        // Eski olaylar listesinin kaçıncı yaprağı; 0 = en yeniler
+  int eskiNo = 0;            // bakılan eski olayın numarası
   bool yeniOlay = false;     // "Evet" denildi: main eski olayı arşive yazar, kiti boşaltır
   bool arsivHatasi = false;  // arşiv yazılamadı: yeni olay başlamadı, sayfada yazılır
   bool deneme = false;       // deneme modu (deneme.cpp): ekranda ve QR'da örnek veri yazar

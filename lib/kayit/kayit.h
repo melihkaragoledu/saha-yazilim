@@ -117,6 +117,18 @@ bool kitYukle(Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char*
 constexpr int kArsivEnFazla = 999;
 bool arsivAdiBul(char ad[kDosyaAdiEnFazla]);
 
+// Merkezin "Eski olaylar" sayfası arşivi bunlarla okur; dosyalar değişmez.
+// Arşivdeki olayların numaralarını yazar, en yeni (en büyük numara) önce. Döner: sayısı.
+int arsivListele(int no[kArsivEnFazla]);
+// Olayı kit'e yükler (kit'teki eski bilgiler silinir). Kaydın yazıldığı an simdiMs olur.
+// Dosya yoksa, bozuksa ya da başka kitinse false döner.
+bool arsivOku(int no, Kazazede kit[], int adet, int kitNo, uint32_t simdiMs);
+// Kazazedenin bilinen son dakikasının sırası (Gecmis::kayit); yoksa -1. Yeni olaydan önce
+// bileklikler çıkarılır: sondaki rengi belirsiz dakikalar atlanır.
+int sonDakika(const Kazazede& k);
+// O dakikanın rengi; dakika yoksa son ziyaretteki renk.
+Renk sonRenk(const Kazazede& k);
+
 // --- QR metinleri ---
 
 // Bir olay özetinde en fazla bu kadar kazazede olabilir.

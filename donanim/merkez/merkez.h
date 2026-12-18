@@ -6,6 +6,7 @@
 //   - personel bilekliğine ekran bilgisi (sıradaki kazazede, sürmekte olan ziyaret),
 //   - sıradaki kazazedenin bilekliğine "yanıp sön",
 //   - kullanımdaki her bilekliğe durumu (renk, değerler, ziyarette mi),
+//   - göz ölçme zamanı gelen kazazedenin göz modülüne "ölç",
 //   - test modunda personel bilekliğine seçilen kazazedenin değerleri.
 // Gelen mesajdan sonra:
 //   - Sensör okuması dışındaki her mesaj (düğme, personelin girişi, göz sonucu, QR isteği)

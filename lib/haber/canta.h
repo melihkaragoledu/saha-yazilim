@@ -14,8 +14,13 @@
 //     Aynı kazazedenin ziyareti sürüyorsa düğme yok sayılır (iki kez gelen mesaj).
 //   - Personelin girişi yalnız sürmekte olan ziyarete ve o ziyaretin şu anki ekranına
 //     uyuyorsa işlenir.
-//   - Göz modülünün sonucu sürmekte olan ziyaretin kazazedesine yazılır; ziyaret yoksa
-//     yok sayılır (modül kimin gözünü ölçtüğünü bilmez).
+//   - Her kazazedenin göz modülü kendi numarasını gönderir. Çanta ölçme zamanını seçer ve
+//     modüle "ölç" der (GozIste): ziyaretin göz adımında 5 saniyede bir; ziyaret dışında göz
+//     zamanı gelince, nefes ya da nabız durunca, renk kötüleşince 15 saniyede bir, sonuç
+//     gelene kadar (sira.h, gozIstenmeli). Sonuç ziyaret sürüyorsa ziyarete, değilse
+//     kazazedenin kaydına yazılır. İlk ziyareti bitmemiş kazazedede ziyaret dışında gelen
+//     sonuç yok sayılır. Modül her sonucu üç kez gönderir (mesaj kaybolabilir): ziyaret
+//     dışında 1 saniye içinde gelen tekrarlar aynı ölçüm sayılır.
 //   - Sıradaki kazazede, sürmekte olan ziyaretin kazazedesi dışında sıradaki ilk
 //     kazazededir (sira.h). Onun bilekliği yanıp söner; personel kazazedeyi kolay bulur.
 //   - Kullanımdaki her bilekliğe saniyede bir durumu gider: renk, değerler, ziyaret sürüyor
@@ -29,7 +34,7 @@
 //     (kayit.h, arsivAdiBul; donanim/merkez/main.cpp), silinmez.
 //   - Yeniden açılış: kayıt yüklendikten sonraki ilk dakika sıraya sensör sorunu ve göz
 //     zamanı girmez. Bileklikler Wi-Fi'ye yeniden bağlanır, değerler ve renkler yeniden
-//     gelir; sonra göz ölçümleri renk sırasıyla istenir (proje kararı, 11 Aralık 2026).
+//     gelir; sonra mor olmayan herkesin gözü ölçülür (proje kararı, 11 Aralık 2026).
 
 #pragma once
 
@@ -41,6 +46,10 @@
 
 // Yeniden açılışta beklenen süre.
 constexpr int32_t kAcilisBeklemeMs = 60000;
+
+// Sonuç gelmedikçe göz modülüne yeniden "ölç" deme aralığı (bir ölçüm yaklaşık 3 saniye).
+constexpr int32_t kGozZiyaretTekrarMs = 5000;  // ziyaretin göz adımında
+constexpr int32_t kGozTekrarMs = 15000;        // ziyaret dışında
 
 class Canta {
  public:
@@ -61,6 +70,9 @@ class Canta {
   int degerMesajiHazirla(uint32_t simdiMs, uint8_t m[]) const;    // test modunda kol ünitesine
   // Bu kazazedenin bilekliğine, saniyede bir. Bileklik kullanımda değilse 0.
   int durumMesajiHazirla(int kazazede, uint32_t simdiMs, uint8_t m[]) const;
+
+  // Bu kazazedenin göz modülüne "ölç"; saniyede bir çağrılır. Şimdi ölçülmeyecekse 0.
+  int gozIsteMesajiHazirla(int kazazede, uint32_t simdiMs, uint8_t m[]);
 
   // Kalıcı bellek (kayit.h): çanta açılınca, ilk mesajdan önce bir kez yukle(), sonra
   // dakikada bir kaydet(). Döner: başarılı mı. Sürmekte olan ziyaret, test modu, QR ve
@@ -85,12 +97,14 @@ class Canta {
   bool sensorOkumasi(MesajTuru tur, int kazazede, const uint8_t m[], uint32_t simdiMs);
   bool dugme(int kazazede, uint32_t simdiMs);
   bool giris(int kazazede, const uint8_t m[], uint32_t simdiMs);
-  bool goz(const uint8_t m[], uint32_t simdiMs);
+  bool goz(int kazazede, const uint8_t m[], uint32_t simdiMs);
   bool oyku(int kazazede, const uint8_t m[]);
   void qrHazirla(int kazazede, uint32_t simdiMs);
 
   int kitNo_;
   Kazazede kit_[kKitBoyu];
+  bool gozIstendi_[kKitBoyu] = {};       // göz modülüne en az bir kez "ölç" denildi
+  uint32_t gozIstekMs_[kKitBoyu] = {};   // en son ne zaman
   bool bakilmamisVar_ = false;  // personel bakılmamış kazazede olduğunu söyledi
 
   // Son ziyaret. std::optional: ya bir ziyaret var ya yok. Biten ziyaret yenisi başlayana

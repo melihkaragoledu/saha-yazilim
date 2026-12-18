@@ -477,6 +477,39 @@ bool kitYukle(Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char*
   return false;
 }
 
+int arsivListele(int no[kArsivEnFazla]) {
+  int n = 0;
+  char ad[kDosyaAdiEnFazla];
+  for (int i = kArsivEnFazla; i >= 1; --i) {
+    std::snprintf(ad, kDosyaAdiEnFazla, "olay_%03d.bin", i);
+    FILE* f = std::fopen(ad, "rb");
+    if (f == nullptr) continue;
+    std::fclose(f);
+    no[n] = i;
+    ++n;
+  }
+  return n;
+}
+
+bool arsivOku(int no, Kazazede kit[], int adet, int kitNo, uint32_t simdiMs) {
+  for (int i = 0; i < adet; ++i) kit[i] = Kazazede();
+  char ad[kDosyaAdiEnFazla];
+  std::snprintf(ad, kDosyaAdiEnFazla, "olay_%03d.bin", no);
+  return kitYukle(kit, adet, kitNo, simdiMs, ad);
+}
+
+int sonDakika(const Kazazede& k) {
+  for (int i = k.gecmis.adet() - 1; i >= 0; --i) {
+    if (k.gecmis.kayit(i).renk != Renk::Belirsiz) return i;
+  }
+  return -1;
+}
+
+Renk sonRenk(const Kazazede& k) {
+  const int i = sonDakika(k);
+  return i >= 0 ? k.gecmis.kayit(i).renk : k.ziyaretRengi;
+}
+
 // --- QR metinleri ---
 
 int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiMs, char* yazi,

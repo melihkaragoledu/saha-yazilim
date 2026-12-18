@@ -96,7 +96,9 @@ senaryosu, 13. dakikadan başlar). **Değerler gerçek ölçüm değildir:** her
   kapanıp açılınca (elektrik kesilince de) buradan geri okunur.
 - Pi'nin pilli saati yok: kapalıyken geçen süre bilinmez. Geri okunan kayıtta son bakışın
   zamanı, kaydın yazıldığı ana göre hesaplanır. Yeniden açılınca mor olmayan her kazazedenin
-  göz ölçümü hemen sıraya girer.
+  gözü hemen ölçülür.
+- **Eski olaylar:** "Yeni olay" sayfasının sağ altındaki "Eski olaylar" düğmesiyle arşivdeki
+  olaylara ekrandan bakılır.
 - **Yeni olay:** Tablonun sağ üstündeki "Yeni olay" düğmesi "Emin misiniz?" diye sorar.
   "Evet, yeni olay başlat" denince eski olay aynı klasöre arşivlenir (`olay_001.bin`,
   `olay_002.bin`...), tablo boşalır. Arşiv dosyaları silinmez; gerekirse bir USB belleğe

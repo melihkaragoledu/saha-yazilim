@@ -5,8 +5,8 @@
 // yani simülatör, donanım gelince sürücülerin yapacağı işi taklit eder:
 //   - Bileklik saniyede bir okuma gönderir: temas, kıpırdama, kalite, nabız, oksijen.
 //   - Solunum sensörü saniyede bir durum okuması ve her nefeste bir okuma gönderir.
-// Göz modülü elde tutulur, sürekli göndermez: simülatörün personeli ziyarette gözü ölçünce
-// kazazedenin o anki göz tepkisini gönderir (simulasyon.cpp).
+// Göz modülü sürekli göndermez: çanta isteyince kazazedenin o anki göz tepkisini gönderir
+// (simulasyon.cpp).
 
 #pragma once
 
@@ -72,6 +72,8 @@ struct SanalKazazede {
   int degisimSayisi = 0;
   ArizaOlayi ariza[kEnFazlaAriza];
   int arizaSayisi = 0;
+  // Gözü kapalı (baygın): göz modülü kendiliğinden ölçemez, personel kapağı elle açar.
+  bool gozKapali = false;
   uint8_t oyku = 0;              // personelin ilk ziyarette işaretlediği öykü (değerlerin toplamı)
 
   // t anındaki gerçek durum.

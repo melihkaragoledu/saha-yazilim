@@ -2,12 +2,13 @@
 //
 // Ekrana simülatörün deprem senaryosu gelir (sim/senaryolar.h): 10 sanal kazazede, bir sanal
 // personel. Değerler gerçek ölçüm değildir; her sayfada ve QR'da "DENEME · ÖRNEK VERİ" yazar.
-// Ağ açılmaz, kayıt dosyasına dokunulmaz: gerçek olayın kaydı (kit.bin) değişmez.
+// Ağ açılmaz, gerçek kayıtlara dokunulmaz (kit.bin, olay_001.bin...): "Eski olaylar"
+// sayfası için üç örnek olay geçici bir klasöre yazılır, kapanınca silinir.
 //
 // Olay 13. dakikadan başlar ki tablo ve grafikler dolu gelsin; sonra gerçek hızda ilerler,
 // 40. dakikada (ATT geldi) durur.
 //   - Tablodaki "DENEME" yazısına dokununca ya da sağ ok tuşuyla: 1 dakika ileri.
-//   - Yeni olay → Evet: deneme baştan başlar.
+//   - Yeni olay → Evet: süren örnek olay arşive geçer, deneme baştan başlar.
 //   - ESC: kapanır.
 //
 // Çalıştırma: sh donanim/merkez/deneme.sh
@@ -15,11 +16,15 @@
 #include <SDL.h>
 #include <SDL_ttf.h>
 
+#include <stdlib.h>  // mkdtemp
+#include <unistd.h>  // chdir, rmdir
+
 #include <cstdio>
 #include <optional>
 
 #include "ayar.h"
 #include "ekran.h"
+#include "kayit.h"
 #include "senaryolar.h"
 #include "simulasyon.h"
 
@@ -34,12 +39,42 @@ void ilerlet(int saniye) {
   for (int i = 0; i < saniye; ++i) sim->saniye();
 }
 
-void denemeBaslat() {
-  const Senaryo deprem = senaryolar()[0];
-  SimAyarlari ayar = deprem.ayar;
+void senaryoKur(const Senaryo& s) {
+  SimAyarlari ayar = s.ayar;
   ayar.kitNo = kKitNo;
-  sim.emplace(deprem.kazazedeler.data(), static_cast<int>(deprem.kazazedeler.size()), ayar);
+  sim.emplace(s.kazazedeler.data(), static_cast<int>(s.kazazedeler.size()), ayar);
+}
+
+void denemeBaslat() {
+  senaryoKur(senaryolar()[0]);  // deprem
   ilerlet(kBaslangicDk * 60);
+}
+
+bool arsiveYaz() {
+  char ad[kDosyaAdiEnFazla];
+  return arsivAdiBul(ad) && sim->canta().kaydet(sim->simdi(), ad);
+}
+
+// Geçici klasöre geçer, her senaryoyu sonuna kadar çalıştırıp arşive yazar.
+bool ornekArsiv(char klasor[]) {
+  if (mkdtemp(klasor) == nullptr || chdir(klasor) != 0) return false;
+  for (const Senaryo& s : senaryolar()) {
+    senaryoKur(s);
+    while (!sim->bitti()) sim->saniye();
+    if (!arsiveYaz()) return false;
+  }
+  return true;
+}
+
+void ornekArsiviSil(const char klasor[]) {
+  static int no[kArsivEnFazla];
+  const int n = arsivListele(no);
+  for (int i = 0; i < n; ++i) {
+    char ad[kDosyaAdiEnFazla];
+    std::snprintf(ad, sizeof ad, "olay_%03d.bin", no[i]);
+    std::remove(ad);
+  }
+  rmdir(klasor);
 }
 
 }  // namespace
@@ -63,6 +98,11 @@ int main() {
     return 1;
   }
   SDL_RenderSetLogicalSize(cizici, kMerkezEn, kMerkezBoy);
+  char klasor[] = "/tmp/triyaj-deneme-XXXXXX";
+  if (!ornekArsiv(klasor)) {  // gerçek kayıtların klasöründe devam edilmez
+    std::printf("Geçici klasör açılamadı: %s\n", klasor);
+    return 1;
+  }
   std::printf("Deneme modu açıldı. Kapatmak için ESC.\n");
 
   denemeBaslat();
@@ -90,9 +130,14 @@ int main() {
           dokunuldu(secim, sim->canta(), x, y, sim->simdi());
         }
         if (secim.yeniOlay) {
-          secim = EkranSecimi{};
-          secim.deneme = true;
-          denemeBaslat();
+          secim.yeniOlay = false;
+          if (arsiveYaz()) {
+            secim = EkranSecimi{};
+            secim.deneme = true;
+            denemeBaslat();
+          } else {
+            secim.arsivHatasi = true;
+          }
         }
         ciz = true;
       }
@@ -115,6 +160,7 @@ int main() {
       ciz = false;
     }
   }
+  ornekArsiviSil(klasor);
   SDL_Quit();
   return 0;
 }

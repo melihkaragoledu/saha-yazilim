@@ -420,12 +420,12 @@ void sayfalar() {
   bas("Yetişkin");
   e.ekran = Ekran::SensorTak;
   ekranGonder(e);
-  ekranCiz("Ziyaret: sensörleri tak", "İki sensörden de okuma gelince ekran kendiliğinden geçer.");
+  ekranCiz("Ziyaret: sensörleri tak", "Bileklikten ve kanülden okuma gelince ekran kendiliğinden geçer.");
   e.ekran = Ekran::GozOlc;
   ekranGonder(e);
-  ekranCiz("Ziyaret: göz tepkisi", "Sensörler okumaya başladı, ekran kendiliğinden geçti. Personel "
-                                "göz modülünün gözlüğünü takar, göz kapalıysa kapağı elle açar, "
-                                "düğmeye basar; sonuç gelince ekran geçer.");
+  ekranCiz("Ziyaret: göz tepkisi", "Sensörler okumaya başladı, ekran kendiliğinden geçti. Göz "
+                                "modülü kendiliğinden ölçer; göz kapalıysa personel kapağı elle "
+                                "açar. Sonuç gelince ekran geçer.");
   e.ekran = Ekran::Olcuyor;
   ekranGonder(e);
   ekranCiz("Ziyaret: ölçülüyor", "Göz ölçüldü ama renk için bir sensör değeri eksik (ör. nefes "
@@ -493,8 +493,8 @@ void sayfalar() {
   e.sebep = Sebep::Goz;
   e.siraKazazede = 5;
   ekranGonder(e);
-  ekranCiz("Git: göz zamanı", "Göz tepkisini yeniden ölçme zamanı geldi (yeşilde 15 dakikada "
-                              "bir).");
+  ekranCiz("Git: göz ölçülemedi", "Göz modülü 1 dakika boyunca ölçemedi (göz kapalı ya da gözlük "
+                                  "kaymış).");
 
   // Gidilecek kazazede yok.
   e.siraVar = false;

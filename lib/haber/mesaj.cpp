@@ -57,7 +57,7 @@ int mesajBoyu(MesajTuru tur) {
     case MesajTuru::Degerler: return kMesajBaslikBayt + 8;
     case MesajTuru::Goz: return kMesajBaslikBayt + 1;
     case MesajTuru::Durum: return kMesajBaslikBayt + 9;
-    default: return kMesajBaslikBayt;  // Dugme, QrIste, YanipSon, TestIste: yalnız başlık
+    default: return kMesajBaslikBayt;  // Dugme, QrIste, YanipSon, TestIste, GozIste: yalnız başlık
   }
 }
 
@@ -158,8 +158,13 @@ int durumMesaji(int kitNo, int kazazede, const Degerler& d, bool ziyarette, uint
   return mesajBoyu(MesajTuru::Durum);
 }
 
-int gozMesaji(int kitNo, GozTepkisi g, uint8_t m[]) {
-  baslikYaz(MesajTuru::Goz, kitNo, -1, m);
+int gozIsteMesaji(int kitNo, int kazazede, uint8_t m[]) {
+  baslikYaz(MesajTuru::GozIste, kitNo, kazazede, m);
+  return mesajBoyu(MesajTuru::GozIste);
+}
+
+int gozMesaji(int kitNo, int kazazede, GozTepkisi g, uint8_t m[]) {
+  baslikYaz(MesajTuru::Goz, kitNo, kazazede, m);
   m[4] = static_cast<uint8_t>(g);
   return mesajBoyu(MesajTuru::Goz);
 }
@@ -192,7 +197,7 @@ int qrParcaMesaji(int kitNo, int kazazede, int metinNo, const char yazi[], int u
 bool baslikOku(const uint8_t m[], int uzunluk, MesajTuru& tur, int& kitNo, int& kazazede) {
   if (uzunluk < kMesajBaslikBayt) return false;
   if (m[0] < static_cast<int>(MesajTuru::Bileklik)) return false;
-  if (m[0] > static_cast<int>(MesajTuru::Durum)) return false;
+  if (m[0] > static_cast<int>(MesajTuru::GozIste)) return false;
   const MesajTuru t = static_cast<MesajTuru>(m[0]);
   if (t == MesajTuru::QrParca) {
     // En az bir bayt yazı, en çok bir parça.

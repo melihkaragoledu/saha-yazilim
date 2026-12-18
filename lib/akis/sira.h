@@ -11,23 +11,28 @@
 //   3. Kötüleşti: rengi son ziyaretten beri kötüleşti (yeşilden sarıya ya da kırmızıya;
 //      sarıdan, belirsizden ya da mordan kırmızıya) ya da mor oldu. Mordan kırmızıya dönüş
 //      iyileşmedir ama acildir: yaşam belirtisi geri geldi. Mor olan kazazedede de personel
-//      gözü yeniden ölçer; mor bir önceki ziyaretin göz ölçümüyle verilmiş olabilir.
+//      gözü yeniden ölçtürür.
 //   4. Nefes geri geldi: son ziyaret biterken nefes yoktu, şimdi nefes alıyor. Renk
 //      kırmızı kalır (nefesi bir kez duran kırmızıdır), yani kötüleşme görülmez; ama
 //      mordan kırmızıya dönüş gibi acildir.
 //   5. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
 //   6. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
 //   7. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı.
-//      Sensör yerinde değilken kötüleşme görülemez.
-//   8. Göz: göz tepkisini yeniden ölçme zamanı geldi. Kırmızıda ve belirsizde 5, sarıda
-//      ve yeşilde 15 dakikada bir. Morda yok: sensörler takılı kalır, belirti dönerse renk
-//      kırmızıya döner ve kazazede 3. sebeple öne çıkar. Merkez yeniden açılınca kapalı
-//      kalınan süre bilinmez: yüklenen kazazedelerin (gozHemen) göz zamanı hemen gelir.
+//      Sensör yerinde değilken kötüleşme görülemez. Takılı sensör uzun süre ölçemiyorsa da
+//      çağrılır: renk belirsizse ve son ziyaretin üstünden 5 dakika geçtiyse.
+//   8. Göz: göz zamanı geldi ama modül gözü ölçemiyor (göz kapalı, gözlük kaymış, pili
+//      bitmiş). Gözü her kazazedenin kendi modülü kendiliğinden ölçer: kırmızıda ve
+//      belirsizde 5, sarıda ve yeşilde 15 dakikada bir (gozIstenmeli). Personel ancak
+//      kGozDenemeMs boyunca sonuç gelmezse çağrılır. Morda göz zamanı yok: sensörler
+//      takılı kalır, belirti dönerse renk kırmızıya döner ve kazazede 3. sebeple öne çıkar.
+//      Merkez yeniden açılınca kapalı kalınan süre bilinmez: yüklenen kazazedelerin
+//      (gozHemen) göz zamanı hemen gelir.
 // Kırmızıda ilk dört sebep acildir: personel bilekliği sürmekte olan ziyareti bırakıp
-// gitmeyi önerir (kol.h, Uyari). Aynı sebepte önce kırmızı, sonra belirsiz, sarı, yeşil,
-// mor. Gözde aynı renkte en çok geciken önce (gozHemen'de en uzun süredir bakılmayan önce).
-// Sonra bileklik numarası (H-01 önce). Bir kazazede listede bir kez, en önemli sebebiyle
-// yer alır. Ziyaret her sebepte aynıdır: göz ölçülür, sensörler
+// gitmeyi önerir (kol.h, Uyari). Nefesi ya da nabzı durana mor olsa da acil gidilir: gözü
+// modül ölçtüğü için personel varmadan mor olabilir. Aynı sebepte önce kırmızı, sonra
+// belirsiz, sarı, yeşil, mor. Gözde aynı renkte en çok geciken önce (gozHemen'de en uzun
+// süredir bakılmayan önce). Sonra bileklik numarası (H-01 önce). Bir kazazede listede bir
+// kez, en önemli sebebiyle yer alır. Ziyaret her sebepte aynıdır: göz ölçülür, sensörler
 // kontrol edilir; ziyaret bitince sebep kalkar.
 //
 // Kaynaklar ve kararlar:
@@ -45,6 +50,8 @@
 //     olan kazazedelere kalır, sensörler mor kazazedeyi izlemeye devam eder.
 //   - Yeniden açılınca göz zamanının hemen gelmesi proje kararı (11 Aralık 2026): gerçek
 //     saat (RTC) yok, merkez ne kadar kapalı kaldığını bilemez; en kötüsü varsayılır.
+//   - Göz modülünün her kazazedede ayrı olması ve kendiliğinden ölçmesi proje kararı
+//     (19 Aralık 2026). Eskiden kitte tek modül vardı, gözü ziyarette personel ölçerdi.
 //   - Nefesi ya da nabzı duran kırmızıya hemen gidilmesi proje kararı (19 Aralık 2026).
 //     Nefesi ya da nabzı baştan beri olmayan için "durdu" denmez: personel onu gördü,
 //     boşuna geri çağrılmaz.
@@ -73,6 +80,16 @@ struct SiraAyarlari {
   int32_t yesilMs = 15 * 60000;
 };
 
+// Göz zamanı geldikten sonra modül bu süre boyunca ölçemezse personel çağrılır.
+constexpr int32_t kGozDenemeMs = 60000;
+// Nefesi ya da nabzı duran, rengi kötüleşen kazazedede göz zamanı beklenmez: son ölçüm bu
+// kadar eskiyse modül yeniden ölçer.
+constexpr int32_t kGozAcilMs = 60000;
+
+// Ziyaret dışında bu kazazedenin göz modülü şimdi ölçmeli mi? İlk ziyareti bitmemiş ya da
+// mor kazazedede hayır. Gözü hiç ölçülmediyse ya da sonucu doğrulanacaksa (gozAday) evet.
+bool gozIstenmeli(const Kazazede& k, uint32_t simdiMs, const SiraAyarlari& ayar = SiraAyarlari{});
+
 // Kitin kazazedeleri bileklik sırasıyla verilir. bakilmamisVar: personel bakılmamış
 // kazazede olduğunu söyledi. sira en az adet + 1 öğe almalı. Döner: sıradaki öğe
 // sayısı; 0 = şu an gidilecek kazazede yok. Açık bir ziyaretin kazazedesi de listede
@@ -88,13 +105,12 @@ int32_t kalanSureMs(const Kazazede kazazedeler[], int adet, uint32_t simdiMs,
 // Renk son ziyaretten beri kötüleşti mi?
 bool kotulesti(Renk simdi, Renk onceki);
 
-// Personel sürmekte olan ziyareti bırakıp bu kazazedeye gitmeli mi? Kırmızıya döndü ya da
-// kırmızıda nefesi durdu, nabzı durdu, nefesi geri geldi. Burada yazılı: personel bilekliğinin kodu (lib/kol) yalnız
-// buna bakar, sira.cpp'siz de derlenir.
+// Personel sürmekte olan ziyareti bırakıp bu kazazedeye gitmeli mi? Nefesi ya da nabzı durdu,
+// kırmızıya döndü ya da kırmızıda nefesi geri geldi. Burada yazılı: personel bilekliğinin kodu
+// (lib/kol) yalnız buna bakar, sira.cpp'siz de derlenir.
 inline bool acilGit(Sebep s, Renk r) {
-  if (r != Renk::Kirmizi) return false;
-  return s == Sebep::NefesDurdu || s == Sebep::NabizDurdu || s == Sebep::Kotulesti ||
-         s == Sebep::NefesDondu;
+  if (s == Sebep::NefesDurdu || s == Sebep::NabizDurdu) return true;  // kırmızı ya da mor
+  return r == Renk::Kirmizi && (s == Sebep::Kotulesti || s == Sebep::NefesDondu);
 }
 
 // Önce gidilecek renk küçük sayı alır: kırmızı 0, belirsiz 1, sarı 2, yeşil 3, mor 4. Sıra

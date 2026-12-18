@@ -16,7 +16,7 @@ const char* sebepAdi(Sebep s) {
     case Sebep::IlkBakis: return "ilk bakış";
     case Sebep::YeniKazazede: return "yeni kazazede";
     case Sebep::Sensor: return "sensör";
-    default: return "göz zamanı";
+    default: return "göz ölçülemedi";
   }
 }
 
@@ -102,6 +102,7 @@ void Simulasyon::saniye() {
   kolaEkranGonder(t);
   uint8_t m[kMesajEnFazlaBayt];
   cantayaGonder(m, kol_.saniye(t, m), t);
+  gozModulleri(t);
   // 3. Personel.
   personel(t);
   // 4. Renk değişimleri (ilk ziyareti bitmiş kazazedelerde).
@@ -114,6 +115,25 @@ void Simulasyon::saniye() {
     }
   }
   simdi_ += 1000;
+}
+
+// Her kazazedenin göz modülü: biten ölçümün sonucunu gönderir, çanta "ölç" dediyse başlar.
+void Simulasyon::gozModulleri(uint32_t t) {
+  uint8_t m[kMesajEnFazlaBayt];
+  for (int i = 0; i < adet_; ++i) {
+    if (bileklik_[i] < 0) continue;
+    if (gozOlcuyor_[i] && farkMs(t, gozBitisMs_[i]) >= 0) {
+      gozOlcuyor_[i] = false;
+      GozTepkisi g = sahne_[i].durum(t).goz;
+      if (sahne_[i].gozKapali) g = GozTepkisi::Bilinmiyor;
+      canta_.mesajAl(m, gozMesaji(ayar_.kitNo, bileklik_[i], g, m), t);
+      kolaEkranGonder(t);
+    }
+    if (canta_.gozIsteMesajiHazirla(bileklik_[i], t, m) > 0 && sensor_[i].bileklikTakili()) {
+      gozOlcuyor_[i] = true;
+      gozBitisMs_[i] = t + static_cast<uint32_t>(ayar_.modulMs);
+    }
+  }
 }
 
 void Simulasyon::kolaEkranGonder(uint32_t t) {
@@ -302,9 +322,9 @@ void Simulasyon::personel(uint32_t t) {
       if (gecen >= ayar_.sensorTakmaMs && !sensor.bileklikTakili()) sensor.bileklikVeSolunumTak(t);
       break;
     case Ekran::GozOlc:
-      // Göz modülü ölçümü bitirince kazazedenin o anki göz tepkisini çantaya gönderir.
-      if (gecen >= ayar_.gozOlcmeMs) {
-        canta_.mesajAl(m, gozMesaji(ayar_.kitNo, f.goz, m), t);
+      // Göz açıksa modül kendiliğinden ölçer. Kapalıysa personel kapağı elle açar.
+      if (s.gozKapali && gecen >= ayar_.gozOlcmeMs) {
+        canta_.mesajAl(m, gozMesaji(ayar_.kitNo, hedefBileklik_, f.goz, m), t);
         kolaEkranGonder(t);
       }
       break;
