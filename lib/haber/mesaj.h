@@ -82,7 +82,7 @@ constexpr int kMesajEnFazlaBayt = 250;  // ESP-NOW'un sınırı
 constexpr int kQrParcaBaslikBayt = kMesajBaslikBayt + 3;
 constexpr int kQrParcaYazi = 200;
 constexpr int kQrEnFazlaParca = 8;
-constexpr int kQrEnFazlaBayt = kQrEnFazlaParca * kQrParcaYazi;  // 1600; en uzun metin ~810
+constexpr int kQrEnFazlaBayt = kQrEnFazlaParca * kQrParcaYazi;  // 1600; en uzun metin ~820
 
 // Personelin kol ünitesinden girişi. YasSor: yaş grubu yeniden sorulsun (yanlış seçildi).
 enum class Giris { Tur, Atla, YasSor };

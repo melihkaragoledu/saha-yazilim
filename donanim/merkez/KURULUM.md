@@ -3,10 +3,9 @@
 Merkez kitin Wi-Fi ağını kurar, cihazlardan gelen ölçümleri alır, rengi ve sırayı hesaplar,
 kaydı tutar ve 7" ekranda kazazede tablosunu gösterir. Bu not Pi'yi sıfırdan hazırlar.
 
-**Durum (18 Aralık 2026):** Program Raspberry Pi 4'te 1. ve 2. adımla derlendi, açıldı,
-dokunmatik çalıştı. Aynı gün ekran yatay düzene çevrildi; yeni düzen bilgisayardaki Linux'ta
-(Ubuntu 22.04) çizildi ve denendi, Pi'de henüz denenmedi. 3. ve 5. adım ile gerçek
-bileklikler Pi'de henüz denenmedi.
+**Durum (18 Aralık 2026):** Program Raspberry Pi 4'te 1. ve 2. adımla derlendi, yatay ekranla
+açıldı, dokunmatik çalıştı. 5. adım denendi: Pi yeniden açılınca program kendiliğinden geldi.
+3. adım (Wi-Fi ağı) ve gerçek bileklikler henüz denenmedi.
 
 Gerekenler: Raspberry Pi 4, 7" dokunmatik HDMI ekran (1024 × 600), HDMI – micro HDMI kablosu,
 dokunmatik için ekranın USB kablosu, Raspberry Pi OS (masaüstlü, 64 bit) yazılmış USB bellek

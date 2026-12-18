@@ -38,12 +38,14 @@
 //
 // QR metinleri: telefon kamerası uygulama olmadan okur ve düz yazı olarak gösterir
 // (UTF-8). İki tür:
-//   - Olay özeti: kitteki kazazedeler ATT'nin gideceği sırayla, birer satır: kırmızı,
+//   - Olay özeti: kitteki kazazedeler ATT'nin gideceği sırayla, renk renk: kırmızı,
 //     belirsiz, sarı, yeşil, mor; aynı renkte bileklik numarası. START'ta önce kırmızılar
 //     taşınır; belirsizin kırmızıdan sonra gelmesi proje kararı (sıradaki kazazede ile aynı).
 //   - Kazazede: son değerler, göz tepkisi, öykü, sensör sorunları ve son 30 dakikanın
 //     yazıyla çizilmiş grafiği (▁▂▃▄▅▆▇█). Grafik, telefonda uygulama olmadan görülebilsin
-//     diye yazıyla; gerçek telefonda denenecek.
+//     diye yazıyla.
+// Metin en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında
+// daha uzun metnin kareleri 1 piksele düşer, telefon okuyamaz. Testler denetler.
 // QR resmini kol ünitesi çizer (10. adım).
 
 #pragma once
