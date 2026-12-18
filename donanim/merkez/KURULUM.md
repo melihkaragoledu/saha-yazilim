@@ -85,7 +85,8 @@ Açık olan merkez programı kapanır, ekrana 10 sanal kazazede gelir (simülat�
 senaryosu, 13. dakikadan başlar). **Değerler gerçek ölçüm değildir:** her sayfada ve QR'da
 "DENEME · ÖRNEK VERİ" yazar. Wi-Fi ağı gerekmez, `kit.bin` kaydı değişmez.
 
-- "DENEME · ÖRNEK VERİ" yazısına dokununca (ya da sağ ok tuşuyla) 1 dakika ileri gider.
+- "DENEME · ÖRNEK VERİ" yazısının altında örnek olay başlayalı geçen süre yazar. Yazıya
+  dokununca (ya da sağ ok tuşuyla) 1 dakika ileri gider.
 - "Yeni olay" → "Evet": deneme baştan başlar.
 - ESC ile kapanır. Pi yeniden açılınca normal program yine kendiliğinden gelir.
 

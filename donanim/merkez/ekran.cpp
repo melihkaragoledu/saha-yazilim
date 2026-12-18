@@ -761,7 +761,12 @@ void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uin
   // Deneme modu her sayfada belli olsun: örnek değerler gerçek ölçüm sanılmasın.
   if (secim.deneme && secim.sayfa == MerkezSayfasi::Tablo) {
     yuvarlakKutu(kDenemeX, 8, kDenemeEn, 48, kTuruncu);
-    yaz(kDenemeX + kDenemeEn / 2, 18, 24, true, kSiyah, "DENEME · ÖRNEK VERİ", 1);
+    yaz(kDenemeX + kDenemeEn / 2, 9, 20, true, kSiyah, "DENEME · ÖRNEK VERİ", 1);
+    // Örnek olay başlayalı ne kadar oldu. Günün saati sanılmasın diye sözle yazılır.
+    char s[64];
+    std::snprintf(s, sizeof s, "Olay başlayalı %u dk %u sn oldu",
+                  static_cast<unsigned>(simdiMs / 60000), static_cast<unsigned>(simdiMs / 1000 % 60));
+    yaz(kDenemeX + kDenemeEn / 2, 32, 18, false, kSiyah, s, 1);
   } else if (secim.deneme) {
     yuvarlakKutu(140, 12, 270, 40, kTuruncu);
     yaz(275, 20, 20, true, kSiyah, "DENEME · ÖRNEK VERİ", 1);
