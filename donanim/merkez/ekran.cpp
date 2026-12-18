@@ -53,6 +53,7 @@ uint8_t qrResim[kQrResimBayt];
 bool qrVar = false;
 int qrKazazede = -2;  // resmin kimin için hazırlandığı; -2 = yeniden hazırlanmalı
 uint32_t qrMs = 0;
+bool ornekVeri = false;  // deneme modu: QR'ın ilk satırında da yazar
 
 SDL_Color renkRengi(Renk k) {
   switch (k) {
@@ -622,9 +623,13 @@ void qrCiz(const Canta& canta, int k, uint32_t simdiMs) {
   // Metin dakikada bir ya da sayfa yeni açılınca hazırlanır; arada QR değişmez, telefon
   // okurken kareler oynamaz.
   if (qrKazazede != k || farkMs(simdiMs, qrMs) >= kQrYenilemeMs) {
+    int bas = 0;
+    if (ornekVeri) bas = std::snprintf(qrYazi, sizeof qrYazi, "DENEME · ÖRNEK VERİ\n\n");
+    char* metin = qrYazi + bas;
+    const int yer = static_cast<int>(sizeof qrYazi) - bas;
     int n = 0;
-    if (k < 0) n = olayOzeti(canta.kit(), kKitBoyu, canta.kitNo(), simdiMs, qrYazi, sizeof qrYazi);
-    else n = kazazedeMetni(canta.kit()[k], canta.kitNo(), k, simdiMs, qrYazi, sizeof qrYazi);
+    if (k < 0) n = olayOzeti(canta.kit(), kKitBoyu, canta.kitNo(), simdiMs, metin, yer);
+    else n = kazazedeMetni(canta.kit()[k], canta.kitNo(), k, simdiMs, metin, yer);
     qrVar = n > 0 && qrResmiYap(qrYazi, qrResim);
     qrKazazede = k;
     qrMs = simdiMs;
@@ -695,6 +700,7 @@ bool yaziTipleriniAc(const char* normal, const char* kalin) {
 
 void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uint32_t simdiMs) {
   r = cizici;
+  ornekVeri = secim.deneme;
   SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);  // yarı saydam kenar pikselleri için
   if (secim.sayfa != MerkezSayfasi::Tablo && farkMs(simdiMs, secim.dokunmaMs) > kQrKapanmaMs) {
     secim.sayfa = MerkezSayfasi::Tablo;  // gizlilik: uzun süre dokunulmadı
@@ -704,6 +710,14 @@ void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uin
   else if (secim.sayfa == MerkezSayfasi::Qr) qrCiz(canta, secim.kazazede, simdiMs);
   else if (secim.sayfa == MerkezSayfasi::YeniOlay) yeniOlayCiz(canta, secim, simdiMs);
   else tabloCiz(canta, simdiMs);
+  // Deneme modu her sayfada belli olsun: örnek değerler gerçek ölçüm sanılmasın.
+  if (secim.deneme && secim.sayfa == MerkezSayfasi::Tablo) {
+    yuvarlakKutu(kDenemeX, 8, kDenemeEn, 48, kTuruncu);
+    yaz(kDenemeX + kDenemeEn / 2, 18, 24, true, kSiyah, "DENEME · ÖRNEK VERİ", 1);
+  } else if (secim.deneme) {
+    yuvarlakKutu(140, 12, 270, 40, kTuruncu);
+    yaz(275, 20, 20, true, kSiyah, "DENEME · ÖRNEK VERİ", 1);
+  }
 }
 
 void dokunuldu(EkranSecimi& secim, const Canta& canta, int x, int y, uint32_t simdiMs) {

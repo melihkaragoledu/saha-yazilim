@@ -27,6 +27,10 @@
 constexpr int kMerkezEn = 1024;  // ekranın ölçüsü (piksel)
 constexpr int kMerkezBoy = 600;
 
+// Deneme modunda tablonun üst bandındaki "DENEME · ÖRNEK VERİ" yazısının yeri.
+constexpr int kDenemeX = 430;
+constexpr int kDenemeEn = 400;
+
 enum class MerkezSayfasi { Tablo, Kazazede, Qr, YeniOlay };
 
 struct EkranSecimi {
@@ -35,6 +39,7 @@ struct EkranSecimi {
   uint32_t dokunmaMs = 0;  // son dokunulan an
   bool yeniOlay = false;     // "Evet" denildi: main eski olayı arşive yazar, kiti boşaltır
   bool arsivHatasi = false;  // arşiv yazılamadı: yeni olay başlamadı, sayfada yazılır
+  bool deneme = false;       // deneme modu (deneme.cpp): ekranda ve QR'da örnek veri yazar
 };
 
 // Yazı tiplerini açar (ör. DejaVuSans.ttf ve DejaVuSans-Bold.ttf). Döner: açıldı mı.

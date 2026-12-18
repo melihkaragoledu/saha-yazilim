@@ -75,6 +75,20 @@ SON
 Pi yeniden açılınca masaüstüyle birlikte program da açılır. `baslat.sh` program çökerse onu
 yeniden başlatır.
 
+## 6. Deneme modu (bileklik olmadan)
+
+```
+sh ~/triyaj-yazilim/donanim/merkez/deneme.sh
+```
+
+Açık olan merkez programı kapanır, ekrana 10 sanal kazazede gelir (simülatörün deprem
+senaryosu, 13. dakikadan başlar). **Değerler gerçek ölçüm değildir:** her sayfada ve QR'da
+"DENEME · ÖRNEK VERİ" yazar. Wi-Fi ağı gerekmez, `kit.bin` kaydı değişmez.
+
+- "DENEME · ÖRNEK VERİ" yazısına dokununca (ya da sağ ok tuşuyla) 1 dakika ileri gider.
+- "Yeni olay" → "Evet": deneme baştan başlar.
+- ESC ile kapanır. Pi yeniden açılınca normal program yine kendiliğinden gelir.
+
 ## Kayıt
 
 - Kazazedelerin kaydı dakikada bir `donanim/merkez/kit.bin` dosyasına yazılır. Program

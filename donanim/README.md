@@ -70,7 +70,7 @@ Hangi kod nerede çalışır:
 | `bileklik/` | Kazazede bilekliğinin yazılımı (`main.cpp`) |
 | `personel/` | Personel bilekliğinin yazılımı (`main.cpp`): kol ünitesinin (`lib/kol`) sayfalarını çizer |
 | `goz/` | Göz modülünün yazılımı (`main.cpp`): kamerayı ve LED'leri sürer, ölçümü `lib/sensor/gozbebegi` yapar |
-| `merkez/` | Merkezin programı (Raspberry Pi): Wi-Fi (`udp`), gelen ve giden mesajlar (`merkez`), ekran (`ekran`), `main.cpp`; Pi'de derleme (`derle.sh`), başlatma (`baslat.sh`), kurulum notu (`KURULUM.md`) |
+| `merkez/` | Merkezin programı (Raspberry Pi): Wi-Fi (`udp`), gelen ve giden mesajlar (`merkez`), ekran (`ekran`), `main.cpp`; Pi'de derleme (`derle.sh`), bileklik olmadan deneme modu (`deneme.cpp`, `deneme.sh`), başlatma (`baslat.sh`), kurulum notu (`KURULUM.md`) |
 | `ortak/` | Cihazların ortak kodu: Wi-Fi (`ag`), bilekliklerin ekranı, LED'leri, düğmesi, motoru ve pili (`bileklik_donanimi`), yüklemeden önce değiştirilen ayarlar (`ayar.h`) |
 | `platformio.ini` | Hangi cihaz hangi kartla ve hangi kütüphanelerle derlenir |
 
