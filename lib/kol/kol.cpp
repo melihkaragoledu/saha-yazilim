@@ -27,6 +27,8 @@ const char* renkYazisi(Renk r) {
 
 const char* sebepYazisi(Sebep s) {
   switch (s) {
+    case Sebep::NefesDurdu: return "Nefesi durdu";
+    case Sebep::NabizDurdu: return "Nabzı durdu";
     case Sebep::Kotulesti: return "Rengi değişti";
     case Sebep::NefesDondu: return "Nefesi geri geldi";
     case Sebep::IlkBakis: return "İlk bakış yapılmadı";
@@ -111,7 +113,7 @@ bool KolUnitesi::ziyaretSuruyor() const {
   return e_.ziyaretKazazede >= 0 && e_.ekran != Ekran::Bitti;
 }
 
-// Ziyaret sürerken başka bir kazazede kırmızıya döndü.
+// Ziyaret sürerken başka bir kazazedeye hemen gidilmeli (sira.h, acilGit).
 bool KolUnitesi::uyariVar() const {
   if (!ziyaretSuruyor() || !e_.siraVar) return false;
   if (!acilGit(e_.sebep, e_.siraRenk)) return false;
@@ -448,7 +450,11 @@ void KolUnitesi::soruSayfasi() {
 void KolUnitesi::uyariSayfasi() {
   g_.kazazede = e_.siraKazazede;
   g_.renk = Renk::Kirmizi;
-  if (e_.sebep == Sebep::NefesDondu) {
+  if (e_.sebep == Sebep::NefesDurdu) {
+    std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NEFESİ DURDU", e_.siraKazazede + 1);
+  } else if (e_.sebep == Sebep::NabizDurdu) {
+    std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NABZI DURDU", e_.siraKazazede + 1);
+  } else if (e_.sebep == Sebep::NefesDondu) {
     std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NEFESİ GERİ GELDİ", e_.siraKazazede + 1);
   } else {
     std::snprintf(g_.baslik, kSatirBoyu, "H-%02d KIRMIZIYA DÖNDÜ", e_.siraKazazede + 1);

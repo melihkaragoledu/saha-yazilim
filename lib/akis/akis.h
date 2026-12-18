@@ -118,6 +118,10 @@ struct Kazazede {
   // Son ziyaret biterken nefes yoktu: nefes geri gelirse sıra hemen gönderir (sira.h).
   // Kayda yazılmaz: merkez yeniden açılınca herkesin göz zamanı zaten hemen gelir.
   bool ziyaretteNefesYok = false;
+  // Son ziyaret biterken ya da ondan sonra nefes (nabız) görüldü. Sonra yok olursa "durdu"
+  // demektir: sıra hemen gönderir (sira.h). Hiç nefes almayan için "durdu" denmez.
+  bool nefesVardi = false;
+  bool nabizVardi = false;
   Bileklik bileklik;             // nabız ve oksijen
   Kanul solunum;                 // solunum sensörü
   uint8_t oyku = 0;              // olay öyküsü: öykü değerlerinin toplamı; rengi etkilemez, kayda girer

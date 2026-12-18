@@ -175,6 +175,8 @@ const DakikaKaydi& Gecmis::kayit(int i) const {
 
 void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs) {
   kaydaYaz(k, simdiMs);
+  if (k.bulgular.nefesAliyor == Cevap::Evet) k.nefesVardi = true;
+  if (k.bulgular.nabizVar == Cevap::Evet) k.nabizVardi = true;
   renkFiltrele(k, simdiMs);  // dakika kaydına bekletilmiş renk girer
   dakikaIsle(k, simdiMs);
 }
@@ -296,6 +298,8 @@ void Ziyaret::bitir(uint32_t simdiMs) {
   k_.renkFiltresi.farkli = false;
 
   k_.ziyaretteNefesYok = b.nefesAliyor == Cevap::Hayir;
+  k_.nefesVardi = b.nefesAliyor == Cevap::Evet;
+  k_.nabizVardi = b.nabizVar == Cevap::Evet;
   k_.olculdu = true;
   k_.sonZiyaretMs = simdiMs;
   k_.gozHemen = false;

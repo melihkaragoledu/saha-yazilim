@@ -111,6 +111,8 @@ const char* adimAdi(Adim a) {
 // Kontroller (göz, sensör) siradakiKutusu'nda yazılır.
 const char* sebepAdi(Sebep s) {
   switch (s) {
+    case Sebep::NefesDurdu: return "nefesi durdu";
+    case Sebep::NabizDurdu: return "nabzı durdu";
     case Sebep::Kotulesti: return "rengi değişti";
     case Sebep::NefesDondu: return "nefesi geri geldi";
     case Sebep::IlkBakis: return "ilk bakış yapılmadı";
@@ -364,6 +366,11 @@ void solTarafCiz(const Canta& canta, const int liste[], int n, uint32_t simdiMs)
 
   if (e.ziyaretKazazede >= 0 && e.ekran != Ekran::Bitti) {
     std::snprintf(s, sizeof s, "Personel şu an: H%02d", e.ziyaretKazazede + 1);
+  } else if (e.siraVar && e.siraKazazede >= 0) {
+    // Personel yürüyor olabilir; merkez onu ancak bilekliğin düğmesine basınca bilir.
+    std::snprintf(s, sizeof s, "H%02d personeli bekliyor", e.siraKazazede + 1);
+  } else if (e.siraVar) {
+    std::snprintf(s, sizeof s, "Yeni kazazede bekliyor");
   } else {
     std::snprintf(s, sizeof s, "Personel boşta");
   }

@@ -9,6 +9,8 @@ namespace {
 
 const char* sebepAdi(Sebep s) {
   switch (s) {
+    case Sebep::NefesDurdu: return "nefesi durdu";
+    case Sebep::NabizDurdu: return "nabzı durdu";
     case Sebep::Kotulesti: return "kötüleşti";
     case Sebep::NefesDondu: return "nefes döndü";
     case Sebep::IlkBakis: return "ilk bakış";

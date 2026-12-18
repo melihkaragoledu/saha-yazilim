@@ -14,6 +14,18 @@ int32_t aralik(Renk r, const SiraAyarlari& a) {
   }
 }
 
+// Son ziyaret biterken ya da sonra nefes vardı, şimdi yok.
+bool nefesDurdu(const Kazazede& k, uint32_t simdiMs) {
+  if (!k.nefesVardi || !yerinde(k.solunum.durum(simdiMs))) return false;
+  return k.solunum.nefesAliyor() == Cevap::Hayir;
+}
+
+// Son ziyaret biterken ya da sonra nabız vardı, şimdi yok.
+bool nabizDurdu(const Kazazede& k, uint32_t simdiMs) {
+  if (!k.nabizVardi || !yerinde(k.bileklik.durum(simdiMs))) return false;
+  return k.bileklik.nabizVar(simdiMs) == Cevap::Hayir;
+}
+
 // Son ziyaret biterken nefes yoktu, şimdi nefes alıyor.
 bool nefesGeriGeldi(const Kazazede& k, uint32_t simdiMs) {
   if (!k.ziyaretteNefesYok || !yerinde(k.solunum.durum(simdiMs))) return false;
@@ -75,6 +87,10 @@ int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint
     o.renk = karar.renk;
     if (!k.olculdu) {
       o.sebep = Sebep::IlkBakis;
+    } else if (karar.renk == Renk::Kirmizi && nefesDurdu(k, simdiMs)) {
+      o.sebep = Sebep::NefesDurdu;
+    } else if (karar.renk == Renk::Kirmizi && nabizDurdu(k, simdiMs)) {
+      o.sebep = Sebep::NabizDurdu;
     } else if (kotulesti(karar.renk, k.ziyaretRengi)) {
       o.sebep = Sebep::Kotulesti;
     } else if (nefesGeriGeldi(k, simdiMs)) {

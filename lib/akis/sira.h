@@ -5,22 +5,25 @@
 // edilir.
 //
 // Sebepler, önem sırasıyla:
-//   1. Kötüleşti: rengi son ziyaretten beri kötüleşti (yeşilden sarıya ya da kırmızıya;
+//   1. Nefesi durdu: son ziyaretten sonra nefesi durdu. Renge bakılmaz: zaten kırmızı olan
+//      kazazedenin rengi değişmez, ama personel yine hemen çağrılır.
+//   2. Nabzı durdu: son ziyaretten sonra nabzı durdu. 1. sebep gibi.
+//   3. Kötüleşti: rengi son ziyaretten beri kötüleşti (yeşilden sarıya ya da kırmızıya;
 //      sarıdan, belirsizden ya da mordan kırmızıya) ya da mor oldu. Mordan kırmızıya dönüş
 //      iyileşmedir ama acildir: yaşam belirtisi geri geldi. Mor olan kazazedede de personel
 //      gözü yeniden ölçer; mor bir önceki ziyaretin göz ölçümüyle verilmiş olabilir.
-//   2. Nefes geri geldi: son ziyaret biterken nefes yoktu, şimdi nefes alıyor. Renk
+//   4. Nefes geri geldi: son ziyaret biterken nefes yoktu, şimdi nefes alıyor. Renk
 //      kırmızı kalır (nefesi bir kez duran kırmızıdır), yani kötüleşme görülmez; ama
 //      mordan kırmızıya dönüş gibi acildir.
-//   3. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
-//   4. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
-//   5. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı.
+//   5. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
+//   6. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
+//   7. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı.
 //      Sensör yerinde değilken kötüleşme görülemez.
-//   6. Göz: göz tepkisini yeniden ölçme zamanı geldi. Kırmızıda ve belirsizde 5, sarıda
+//   8. Göz: göz tepkisini yeniden ölçme zamanı geldi. Kırmızıda ve belirsizde 5, sarıda
 //      ve yeşilde 15 dakikada bir. Morda yok: sensörler takılı kalır, belirti dönerse renk
-//      kırmızıya döner ve kazazede 1. sebeple öne çıkar. Merkez yeniden açılınca kapalı
+//      kırmızıya döner ve kazazede 3. sebeple öne çıkar. Merkez yeniden açılınca kapalı
 //      kalınan süre bilinmez: yüklenen kazazedelerin (gozHemen) göz zamanı hemen gelir.
-// Kırmızıda 1. ve 2. sebep acildir: personel bilekliği sürmekte olan ziyareti bırakıp
+// Kırmızıda ilk dört sebep acildir: personel bilekliği sürmekte olan ziyareti bırakıp
 // gitmeyi önerir (kol.h, Uyari). Aynı sebepte önce kırmızı, sonra belirsiz, sarı, yeşil,
 // mor. Gözde aynı renkte en çok geciken önce (gozHemen'de en uzun süredir bakılmayan önce).
 // Sonra bileklik numarası (H-01 önce). Bir kazazede listede bir kez, en önemli sebebiyle
@@ -42,6 +45,9 @@
 //     olan kazazedelere kalır, sensörler mor kazazedeyi izlemeye devam eder.
 //   - Yeniden açılınca göz zamanının hemen gelmesi proje kararı (11 Aralık 2026): gerçek
 //     saat (RTC) yok, merkez ne kadar kapalı kaldığını bilemez; en kötüsü varsayılır.
+//   - Nefesi ya da nabzı duran kırmızıya hemen gidilmesi proje kararı (19 Aralık 2026).
+//     Nefesi ya da nabzı baştan beri olmayan için "durdu" denmez: personel onu gördü,
+//     boşuna geri çağrılmaz.
 //   - Nefesi geri gelene hemen gidilmesi proje kararı (11 Aralık 2026).
 
 #pragma once
@@ -50,7 +56,8 @@
 
 #include "akis.h"
 
-enum class Sebep { Kotulesti, NefesDondu, IlkBakis, YeniKazazede, Sensor, Goz };
+// Önem sırasıyla; önce gelen önemli.
+enum class Sebep { NefesDurdu, NabizDurdu, Kotulesti, NefesDondu, IlkBakis, YeniKazazede, Sensor, Goz };
 
 struct SiraOgesi {
   int kazazede = -1;           // kazazedeler dizisindeki yeri (0 = H-01); YeniKazazede'de -1
@@ -82,11 +89,12 @@ int32_t kalanSureMs(const Kazazede kazazedeler[], int adet, uint32_t simdiMs,
 bool kotulesti(Renk simdi, Renk onceki);
 
 // Personel sürmekte olan ziyareti bırakıp bu kazazedeye gitmeli mi? Kırmızıya döndü ya da
-// kırmızıda nefesi geri geldi. Burada yazılı: personel bilekliğinin kodu (lib/kol) yalnız
+// kırmızıda nefesi durdu, nabzı durdu, nefesi geri geldi. Burada yazılı: personel bilekliğinin kodu (lib/kol) yalnız
 // buna bakar, sira.cpp'siz de derlenir.
 inline bool acilGit(Sebep s, Renk r) {
   if (r != Renk::Kirmizi) return false;
-  return s == Sebep::Kotulesti || s == Sebep::NefesDondu;
+  return s == Sebep::NefesDurdu || s == Sebep::NabizDurdu || s == Sebep::Kotulesti ||
+         s == Sebep::NefesDondu;
 }
 
 // Önce gidilecek renk küçük sayı alır: kırmızı 0, belirsiz 1, sarı 2, yeşil 3, mor 4. Sıra
