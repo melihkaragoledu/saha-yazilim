@@ -1,4 +1,4 @@
-// Merkezin programı (Raspberry Pi 5, 7" dokunmatik ekran). Kurulumu: KURULUM.md.
+// Merkezin programı (Raspberry Pi 4, 7" dokunmatik ekran). Kurulumu: KURULUM.md.
 //
 // Eskiden "çanta ünitesi" denen iş burada: cihazlardan gelen mesajlar (merkez.h), renk ve
 // sıra kararı (lib/haber/canta.h), kalıcı kayıt (dakikada bir kit.bin; yeni olayda eski
@@ -65,15 +65,15 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   SDL_Window* pencere = SDL_CreateWindow("TRİYAJ-360", SDL_WINDOWPOS_UNDEFINED,
-                                         SDL_WINDOWPOS_UNDEFINED, 720, 1280,
+                                         SDL_WINDOWPOS_UNDEFINED, kMerkezEn, kMerkezBoy,
                                          SDL_WINDOW_FULLSCREEN_DESKTOP);
   SDL_Renderer* cizici = SDL_CreateRenderer(pencere, -1, 0);
   if (pencere == nullptr || cizici == nullptr) {
     std::printf("Ekran açılamadı: %s\n", SDL_GetError());
     return 1;
   }
-  // Ekran ne boyda olursa olsun 720 × 1280 gibi çizilir; dokunulan yer de bu ölçüye çevrilir.
-  SDL_RenderSetLogicalSize(cizici, 720, 1280);
+  // Ekran ne boyda olursa olsun 1024 × 600 gibi çizilir; dokunulan yer de bu ölçüye çevrilir.
+  SDL_RenderSetLogicalSize(cizici, kMerkezEn, kMerkezBoy);
   SDL_ShowCursor(SDL_DISABLE);  // dokunmatik ekranda fare oku gerekmez
 
   uint32_t simdi = SDL_GetTicks();

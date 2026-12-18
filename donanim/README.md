@@ -15,7 +15,7 @@ birbirleriyle değil, yalnız merkezle konuşur.
 | Kazazede bilekliği | kazazede başına 1 (en çok 10) | XIAO ESP32S3, MAX30102, ADS1115 + iki NTC termistörlü kanül (burun ve ağız), 1,3" ekran, 8'li LED şerit, titreşim motoru, düğme, pil | Nabız, oksijen ve nefesi ölçer, merkeze gönderir. Merkezden gelen rengi ekranda ve LED'lerde gösterir. Düğmesine basılınca ziyaret başlar. |
 | Personel bilekliği | 1 | Kazazede bilekliğinin aynısı, sensörsüz (nabız sensörü, ADS1115 ve kanül jakı takılmaz) | Eski tasarımdaki "kol ünitesi": personele sıradaki kazazedeyi söyler ("H-03'e git"), ziyaretin ekranlarını gösterir, titreşir, ATT için QR gösterir. |
 | Göz modülü | 1 | ESP32-CAM, 2 kızılötesi LED, beyaz LED, düğme, pil; gözlüğe takılı | Düğmeye basılınca göz bebeğinin ışığa tepkisini ölçer, sonucu merkeze gönderir. |
-| Merkez | 1 | Raspberry Pi 5, 7" dokunmatik ekran, powerbank | Kitin Wi-Fi ağını kurar. Eski tasarımdaki "çanta ünitesi"nin işini yapar: rengi hesaplar, sırayı tutar, kaydı SD karta yazar. Ekranda kazazede tablosunu, grafikleri ve QR'ı gösterir. |
+| Merkez | 1 | Raspberry Pi 4, 7" dokunmatik ekran, powerbank | Kitin Wi-Fi ağını kurar. Eski tasarımdaki "çanta ünitesi"nin işini yapar: rengi hesaplar, sırayı tutar, kaydı SD karta yazar. Ekranda kazazede tablosunu, grafikleri ve QR'ı gösterir. |
 
 Hangi kod nerede çalışır:
 
@@ -145,13 +145,16 @@ Modülün yapımı için öneriler (elektronik tarafıyla kesinleşecek):
 ## Merkezin ekranı
 
 Merkezin 7" ekranında dört sayfa var (`merkez/ekran.h`):
-- **Tablo:** Üstte renklere göre kazazede sayısı, sıradaki kazazede ve sürmekte olan
-  ziyaret. Altında kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen,
+- **Tablo:** Solda renklere göre kazazede sayısı, ilk gidilecek kazazede (büyük kutu; tabloda
+  satırı da beyaz çerçeveli) ve sürmekte olan ziyaret. Sağda kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen,
   nefes, göz tepkisi, son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
   turuncu yazar (ör. "Bileklik yerinde değil"). Sağ üstte "Yeni olay" düğmesi.
-- **Kazazede:** Bir satıra dokununca açılır. Rengin sebebi (ör. "Kritik: nabız"), değerler,
-  yaş grubu, öykü, sensörlerin durumu ve son 30 dakikanın nabız, nefes ve oksijen grafiği
-  (dakika kayıtlarından).
+- **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), öykü
+  ve sensörlerin durumu. Nabız, nefes ve oksijen birer satır: solda değer ve durumu (normal,
+  yüksek, düşük, kritik; `lib/triyaj`'daki kuralla), sağda son 30 dakikanın grafiği (dakika
+  kayıtlarından). Grafikte gölgeli bant yaş grubunun normal aralığı, kesik kırmızı çizgiler
+  kritik sınırlardır; ölçek değerlere göre genişler, değer olmayan dakikada çizgi kopar.
+  Altta göz tepkisi, yaş grubu, son bakış ve QR düğmesi.
 - **QR:** Kazazedenin sayfasındaki "ATT için QR" ya da tablodaki "Olay özeti" düğmesiyle
   açılır. QR'ın metni personel bilekliğindekiyle aynı (`lib/kayit`); dakikada bir yenilenir.
 - **Yeni olay:** "Emin misiniz?" diye sorar, olaydaki kazazede sayısını yazar. "Evet, yeni
@@ -165,7 +168,7 @@ Merkezin 7" ekranında dört sayfa var (`merkez/ekran.h`):
 Ekran saniyede bir ve dokununca yeniden çizilir. Ekrandaki renk ve değerler bilekliklere
 gidenlerle aynıdır.
 
-Örnek ekranlar (ekran bilgisayardaki Linux'ta gerçek SDL2 ile çizildi; yarı boy; 35
+Örnek ekranlar (ekran bilgisayardaki Linux'ta gerçek SDL2 ile çizildi; 35
 dakikalık örnek bir olay): `ornekler/merkez_ekranlari.png`.
 
 ## Derleme ve yükleme
@@ -244,7 +247,7 @@ Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
 - SD kart kullanılmaz; GPIO 4'teki kartın kendi flaş LED'i kodda hep kapalı tutulur.
 - Yazılım yüklemek için CP2102: U0R, U0T, GND; yüklerken GPIO 0 GND'ye.
 
-### Merkez (Raspberry Pi 5)
+### Merkez (Raspberry Pi 4)
 
-- Ekran DSI ile bağlı; dikey kullanılır (720 × 1280).
+- Ekran HDMI ile bağlı, dokunmatiği USB ile; yatay kullanılır (1024 × 600).
 - Wi-Fi ağı, derleme ve programın açılışta başlaması: `merkez/KURULUM.md`.

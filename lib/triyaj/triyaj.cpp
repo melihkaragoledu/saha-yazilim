@@ -2,22 +2,6 @@
 
 #include "triyaj.h"
 
-namespace {
-
-enum class Durum { Bilinmiyor, Normal, Anormal, Kritik };
-
-// Bir değerin durumu ve eksikse ya da bozuksa hangi adım olduğu.
-struct Deger {
-  Adim adim;
-  Durum durum;
-};
-
-Durum siniflandir(int v, const Aralik& a) {
-  if (v < a.kritikAlt || v > a.kritikUst) return Durum::Kritik;
-  if (v >= a.normalAlt && v <= a.normalUst) return Durum::Normal;
-  return Durum::Anormal;
-}
-
 const Aralik& solunumAraligi(Yas y, const Esikler& e) {
   switch (y) {
     case Yas::Cocuk: return e.cocukSolunum;
@@ -32,6 +16,20 @@ const Aralik& nabizAraligi(Yas y, const Esikler& e) {
     case Yas::Bebek: return e.bebekNabiz;
     default:         return e.yetiskinNabiz;
   }
+}
+
+namespace {
+
+// Bir değerin durumu ve eksikse ya da bozuksa hangi adım olduğu.
+struct Deger {
+  Adim adim;
+  Durum durum;
+};
+
+Durum siniflandir(int v, const Aralik& a) {
+  if (v < a.kritikAlt || v > a.kritikUst) return Durum::Kritik;
+  if (v >= a.normalAlt && v <= a.normalUst) return Durum::Normal;
+  return Durum::Anormal;
 }
 
 Deger solunum(const Bulgular& b, const Esikler& e) {
@@ -85,4 +83,8 @@ Karar triyaj(const Bulgular& b, const Esikler& e) {
     if (d.durum != Durum::Normal) return {Renk::Sari, d.adim};
   }
   return {Renk::Yesil, Adim::Hicbiri};
+}
+
+DegerDurumlari degerDurumlari(const Bulgular& b, const Esikler& e) {
+  return {solunum(b, e).durum, dolasim(b, e).durum, goz(b).durum};
 }

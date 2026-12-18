@@ -160,6 +160,9 @@ inline void oykuYaz(Kazazede& k, Oyku o, bool var) {
 //   - Renk titremesi önlemini işletir (RenkFiltresi).
 void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs);
 
+// Kazazedenin şu anki bulguları: kayıttakiler, sensörlerin bilinen değerleriyle.
+Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs);
+
 // Kazazedenin şu anki rengi: kayıttaki bulgular, sensörlerin bilinen değerleriyle.
 // İlk ziyaret bittikten sonra sensörle gelen değişim kRenkBeklemeMs sürünce görünür;
 // o zamana kadar kabul edilen karar döner. "Nefes yok" ve "nabız yok" hemen görünür.

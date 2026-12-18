@@ -146,6 +146,16 @@ struct Esikler {
   Aralik bebekNabiz{60, 100, 190, 219};
 };
 
+// Bir değerin durumu.
+enum class Durum { Bilinmiyor, Normal, Anormal, Kritik };
+
+// Üç değerin durumu ayrı ayrı; merkezin ekranında değerlerin yanında yazar.
+struct DegerDurumlari {
+  Durum solunum;
+  Durum nabiz;
+  Durum goz;
+};
+
 // Motorun cevabı.
 struct Karar {
   Renk renk;
@@ -161,3 +171,10 @@ struct Karar {
 
 // Bulgulara bakıp kararı verir. Eşik verilmezse varsayılan eşikler kullanılır.
 Karar triyaj(const Bulgular& b, const Esikler& e = Esikler{});
+
+// Aynı kuralla her değerin durumu.
+DegerDurumlari degerDurumlari(const Bulgular& b, const Esikler& e = Esikler{});
+
+// Yaş grubunun sınırları.
+const Aralik& solunumAraligi(Yas y, const Esikler& e);
+const Aralik& nabizAraligi(Yas y, const Esikler& e);

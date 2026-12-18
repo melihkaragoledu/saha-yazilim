@@ -1,13 +1,14 @@
-// Merkezin ekranı (7" dokunmatik, dikey, 720 × 1280). SDL2 ile çizilir, yazılar SDL2_ttf ile.
+// Merkezin ekranı (7" dokunmatik, yatay, 1024 × 600). SDL2 ile çizilir, yazılar SDL2_ttf ile.
 //
 // Dört sayfa:
 //   - Tablo: kitteki kazazedeler, her biri bir satır: bileklik ve renk, nabız, oksijen,
 //     nefes, göz tepkisi, son bakıştan beri geçen süre; sensör sorunu varsa altında.
-//     Üstte renklere göre sayılar, sıradaki kazazede ve sürmekte olan ziyaret; sağ üstte
-//     "Yeni olay" düğmesi. Altta "Olay özeti QR" düğmesi. Bir satıra dokununca o
+//     Solda renklere göre sayılar, sıradaki kazazede, sürmekte olan ziyaret ve "Olay
+//     özeti" (QR) düğmesi; sağ üstte "Yeni olay" düğmesi. Bir satıra dokununca o
 //     kazazedenin sayfası açılır.
-//   - Kazazede: rengi ve sebebi, değerleri, son 30 dakikanın grafikleri (nabız, nefes,
-//     oksijen; dakika kayıtlarından). Altta "ATT için QR" düğmesi.
+//   - Kazazede: rengin sebebi; nabız, nefes ve oksijen birer satır: solda değer ve durumu
+//     (normal, yüksek, düşük, kritik), sağda son 30 dakikanın grafiği (dakika kayıtlarından).
+//     Altta göz tepkisi, yaş grubu, son bakış ve "ATT için QR" düğmesi.
 //   - QR: ATT'nin telefonla okutacağı metin (lib/kayit: olay özeti ya da kazazedenin
 //     metni). Dakikada bir yenilenir (danışman: dinamik QR).
 //   - Yeni olay: "Emin misiniz?" Yanlışlıkla basılmasın diye "Evet" düğmesi "Yeni olay"
@@ -22,6 +23,9 @@
 #include <cstdint>
 
 #include "canta.h"
+
+constexpr int kMerkezEn = 1024;  // ekranın ölçüsü (piksel)
+constexpr int kMerkezBoy = 600;
 
 enum class MerkezSayfasi { Tablo, Kazazede, Qr, YeniOlay };
 
@@ -38,5 +42,5 @@ bool yaziTipleriniAc(const char* normal, const char* kalin);
 
 void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uint32_t simdiMs);
 
-// Ekrana dokunuldu (x, y: 720 × 1280 ekrandaki yer).
+// Ekrana dokunuldu (x, y: 1024 × 600 ekrandaki yer).
 void dokunuldu(EkranSecimi& secim, const Canta& canta, int x, int y, uint32_t simdiMs);

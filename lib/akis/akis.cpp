@@ -34,19 +34,10 @@ void kaydaYaz(Kazazede& k, uint32_t simdiMs) {
 
 int ortalama(long toplam, int adet) { return static_cast<int>((toplam + adet / 2) / adet); }
 
-// Kayıttaki değerler ve sensörlerin şu anki değerleri (renk bekletilmeden).
-Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs) {
-  Bulgular b = k.bulgular;
-  sensorleriOku(k, simdiMs, b);
-  b.nefesDurdu = k.nefesYokGoruldu;
-  return b;
-}
-
 // Nefes yok, nefesi durmuştu ya da nabız yok: bunlar renk titremesi önleminde beklemez.
 bool acilMi(const Bulgular& b) {
   return b.nefesAliyor == Cevap::Hayir || b.nefesDurdu || b.nabizVar == Cevap::Hayir;
 }
-
 
 void renkFiltrele(Kazazede& k, uint32_t simdiMs) {
   RenkFiltresi& f = k.renkFiltresi;
@@ -160,6 +151,14 @@ void dakikaIsle(Kazazede& k, uint32_t simdiMs) {
 }
 
 }  // namespace
+
+// Kayıttaki değerler ve sensörlerin şu anki değerleri (renk bekletilmeden).
+Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs) {
+  Bulgular b = k.bulgular;
+  sensorleriOku(k, simdiMs, b);
+  b.nefesDurdu = k.nefesYokGoruldu;
+  return b;
+}
 
 void Gecmis::ekle(const DakikaKaydi& d) {
   kayitlar_[yaz_] = d;
