@@ -145,8 +145,10 @@ Modülün yapımı için öneriler (elektronik tarafıyla kesinleşecek):
 ## Merkezin ekranı
 
 Merkezin 7" ekranında dört sayfa var (`merkez/ekran.h`):
-- **Tablo:** Solda renklere göre kazazede sayısı, ilk gidilecek kazazede (büyük kutu; tabloda
-  satırı da beyaz çerçeveli) ve sürmekte olan ziyaret. Sağda kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen,
+- **Tablo:** Solda renklere göre kazazede sayısı ve personelin gideceği kazazede (tabloda
+  satırı da beyaz çerçeveli). Biri kötüleştiyse ya da ona hiç bakılmadıysa kutu onun
+  renginde, başlığı "İLK GİDİLECEK". Yalnız kontrol zamanı geldiyse koyu, başlığı "SIRADAKİ
+  KONTROL"; kırmızılara bakıldığı da yazar. Altında personelin şu an kimin yanında olduğu. Sağda kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen,
   nefes, göz tepkisi, son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
   turuncu yazar (ör. "Bileklik yerinde değil"). Sağ üstte "Yeni olay" düğmesi.
 - **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), öykü

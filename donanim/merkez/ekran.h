@@ -3,7 +3,8 @@
 // Dört sayfa:
 //   - Tablo: kitteki kazazedeler, her biri bir satır: bileklik ve renk, nabız, oksijen,
 //     nefes, göz tepkisi, son bakıştan beri geçen süre; sensör sorunu varsa altında.
-//     Solda renklere göre sayılar, sıradaki kazazede, sürmekte olan ziyaret ve "Olay
+//     Solda renklere göre sayılar, sıradaki kazazede ("İLK GİDİLECEK": biri kötüleşti ya da
+//     bakılmadı; "SIRADAKİ KONTROL": yalnız kontrol zamanı geldi), sürmekte olan ziyaret ve "Olay
 //     özeti" (QR) düğmesi; sağ üstte "Yeni olay" düğmesi. Bir satıra dokununca o
 //     kazazedenin sayfası açılır.
 //   - Kazazede: rengin sebebi; nabız, nefes ve oksijen birer satır: solda değer ve durumu

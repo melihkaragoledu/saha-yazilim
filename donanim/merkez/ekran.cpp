@@ -42,6 +42,7 @@ const SDL_Color kBeyaz = {255, 255, 255, 255};
 const SDL_Color kSiyah = {0, 0, 0, 255};
 const SDL_Color kGri = {150, 150, 160, 255};
 const SDL_Color kTuruncu = {255, 160, 40, 255};
+const SDL_Color kYesilYazi = {70, 205, 105, 255};
 const SDL_Color kMavi = {110, 180, 255, 255};
 const SDL_Color kNormalBant = {50, 58, 70, 255};  // grafikte normal aralık
 const SDL_Color kIzgara = {64, 64, 74, 255};
@@ -107,14 +108,13 @@ const char* adimAdi(Adim a) {
   }
 }
 
+// Kontroller (göz, sensör) siradakiKutusu'nda yazılır.
 const char* sebepAdi(Sebep s) {
   switch (s) {
     case Sebep::Kotulesti: return "rengi değişti";
     case Sebep::NefesDondu: return "nefesi geri geldi";
     case Sebep::IlkBakis: return "ilk bakış yapılmadı";
-    case Sebep::YeniKazazede: return "yeni kazazede";
-    case Sebep::Sensor: return "sensörü yerine tak";
-    default: return "göz tepkisini yeniden ölç";
+    default: return "yeni kazazede";
   }
 }
 
@@ -247,6 +247,73 @@ void geriDugmesi(SDL_Color yazi) { yaz(20, 15, 28, true, yazi, "‹ Geri"); }
 
 // --- Tablo ---
 
+// Herkese (ya da yalnız kırmızılara) en az bir kez bakıldı mı?
+bool hepsineBakildi(const Canta& canta, const int liste[], int n, uint32_t simdiMs,
+                    bool yalnizKirmizi) {
+  int sayi = 0;
+  for (int i = 0; i < n; ++i) {
+    if (yalnizKirmizi && canta.degerler(liste[i], simdiMs).renk != Renk::Kirmizi) continue;
+    if (sonBakisDk(canta.kit()[liste[i]], simdiMs) < 0) return false;
+    ++sayi;
+  }
+  return sayi > 0;
+}
+
+// Sol taraftaki kutu: personel şimdi kime gitmeli? Üç hali var:
+//   - Biri kötüleşti ya da ona hiç bakılmadı: "İLK GİDİLECEK", kazazedenin renginde büyük kutu.
+//   - Yalnız kontrol zamanı geldi (göz, sensör): "SIRADAKİ KONTROL", koyu kutu. Yeşil biri
+//     kırmızılardan önce gidilecek sanılmasın diye kırmızılara bakıldığı da yazar.
+//   - Gidilecek kimse yok: sıradaki kontrole kalan süre.
+void siradakiKutusu(const Canta& canta, const EkranBilgisi& e, const int liste[], int n,
+                    uint32_t simdiMs) {
+  char s[48];
+  const int orta = kSolEn / 2;
+  Renk k = Renk::Belirsiz;
+  if (e.siraVar && e.siraKazazede >= 0) k = canta.degerler(e.siraKazazede, simdiMs).renk;
+
+  if (!e.siraVar) {
+    yuvarlakKutu(8, 290, kSolEn - 16, 130, kGrafikZemini);
+    yaz(orta, 302, 18, true, kGri, "GİDİLECEK KİMSE YOK", 1);
+    if (hepsineBakildi(canta, liste, n, simdiMs, false)) {
+      yaz(orta, 334, 20, true, kYesilYazi, "✓ Herkese bakıldı", 1);
+    }
+    if (e.kalanSn >= 0) {
+      std::snprintf(s, sizeof s, "Kontrol %d dk sonra", e.kalanSn / 60 + 1);
+      yaz(orta, 376, 18, false, kGri, s, 1);
+    }
+    return;
+  }
+
+  if (e.sebep == Sebep::Goz || e.sebep == Sebep::Sensor) {
+    yuvarlakKutu(8, 290, kSolEn - 16, 130, kGri);
+    yuvarlakKutu(10, 292, kSolEn - 20, 126, kGrafikZemini);
+    yaz(orta, 298, 18, true, kBeyaz, "SIRADAKİ KONTROL", 1);
+    yuvarlakKutu(orta - 50, 323, 100, 38, renkRengi(k));
+    std::snprintf(s, sizeof s, "H%02d", e.siraKazazede + 1);
+    yaz(orta, 325, 28, true, yaziRengi(k), s, 1);
+    const bool sik = k == Renk::Kirmizi || k == Renk::Belirsiz;
+    if (e.sebep == Sebep::Sensor) std::snprintf(s, sizeof s, "sensörü yerine tak");
+    else std::snprintf(s, sizeof s, "%d dakikalık göz kontrolü", sik ? 5 : 15);
+    yaz(orta, 366, 18, false, kBeyaz, s, 1);
+    if (k != Renk::Kirmizi && hepsineBakildi(canta, liste, n, simdiMs, true)) {
+      yaz(orta, 391, 18, true, kYesilYazi, "✓ Kırmızılara bakıldı", 1);
+    }
+    return;
+  }
+
+  yuvarlakKutu(8, 290, kSolEn - 16, 130, kBeyaz);
+  yuvarlakKutu(12, 294, kSolEn - 24, 122, renkRengi(k));
+  const SDL_Color yazi = yaziRengi(k);
+  yaz(orta, 302, 18, true, yazi, "İLK GİDİLECEK", 1);
+  if (e.siraKazazede < 0) {
+    yaz(orta, 340, 28, true, yazi, "Yeni kazazede", 1);
+  } else {
+    std::snprintf(s, sizeof s, "H%02d", e.siraKazazede + 1);
+    yaz(orta, 324, 44, true, yazi, s, 1);
+    yaz(orta, 384, 18, false, yazi, sebepAdi(e.sebep), 1);
+  }
+}
+
 // Sol taraf: renklere göre kazazede sayısı, sıradaki kazazede, ziyaret, QR düğmesi.
 void solTarafCiz(const Canta& canta, const int liste[], int n, uint32_t simdiMs) {
   char s[32];
@@ -263,32 +330,13 @@ void solTarafCiz(const Canta& canta, const int liste[], int n, uint32_t simdiMs)
     yaz(kSolEn - 22, y + 2, 28, true, yaziRengi(renkler[j]), s, 2);
   }
 
-  // Sıradaki kazazede: kendi renginde, beyaz çerçeveli büyük kutu.
   const EkranBilgisi e = canta.ekranBilgisi(simdiMs);
-  Renk k = Renk::Belirsiz;
-  if (e.siraVar && e.siraKazazede >= 0) k = canta.degerler(e.siraKazazede, simdiMs).renk;
-  if (e.siraVar) {
-    yuvarlakKutu(8, 290, kSolEn - 16, 130, kBeyaz);
-    yuvarlakKutu(12, 294, kSolEn - 24, 122, renkRengi(k));
-  } else {
-    yuvarlakKutu(8, 290, kSolEn - 16, 130, kGrafikZemini);
-  }
-  const SDL_Color yazi = e.siraVar ? yaziRengi(k) : kGri;
-  yaz(kSolEn / 2, 302, 18, true, yazi, "İLK GİDİLECEK", 1);
-  if (!e.siraVar) {
-    yaz(kSolEn / 2, 340, 28, true, yazi, "Yok", 1);
-  } else if (e.siraKazazede < 0) {
-    yaz(kSolEn / 2, 340, 28, true, yazi, "Yeni kazazede", 1);
-  } else {
-    std::snprintf(s, sizeof s, "H%02d", e.siraKazazede + 1);
-    yaz(kSolEn / 2, 324, 44, true, yazi, s, 1);
-    yaz(kSolEn / 2, 384, 18, false, yazi, sebepAdi(e.sebep), 1);
-  }
+  siradakiKutusu(canta, e, liste, n, simdiMs);
 
   if (e.ziyaretKazazede >= 0 && e.ekran != Ekran::Bitti) {
-    std::snprintf(s, sizeof s, "Ziyarette: H%02d", e.ziyaretKazazede + 1);
+    std::snprintf(s, sizeof s, "Personel şu an: H%02d", e.ziyaretKazazede + 1);
   } else {
-    std::snprintf(s, sizeof s, "Ziyaret yok");
+    std::snprintf(s, sizeof s, "Personel boşta");
   }
   yaz(16, 434, 18, false, kGri, s);
   std::snprintf(s, sizeof s, "%d kazazede", n);
