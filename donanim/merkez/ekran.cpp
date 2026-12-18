@@ -259,11 +259,30 @@ bool hepsineBakildi(const Canta& canta, const int liste[], int n, uint32_t simdi
   return sayi > 0;
 }
 
+// Göz kontrolü en yakın olan kazazede ve kalan süre; yoksa -1. Personelin şu an yanında
+// olduğu kazazede sayılmaz: onun gözü şimdi ölçülüyor.
+int sonrakiKontrol(const Canta& canta, const EkranBilgisi& e, const int liste[], int n,
+                   uint32_t simdiMs, int32_t& kalanMs) {
+  int sonraki = -1;
+  for (int i = 0; i < n; ++i) {
+    const int k = liste[i];
+    if (k == e.ziyaretKazazede && e.ekran != Ekran::Bitti) continue;
+    const int32_t kalan = kalanSureMs(&canta.kit()[k], 1, simdiMs);  // yalnız bu kazazede
+    if (kalan < 0) continue;  // mor ya da henüz bakılmadı
+    if (sonraki < 0 || kalan < kalanMs) {
+      sonraki = k;
+      kalanMs = kalan;
+    }
+  }
+  return sonraki;
+}
+
 // Sol taraftaki kutu: personel şimdi kime gitmeli? Üç hali var:
 //   - Biri kötüleşti ya da ona hiç bakılmadı: "İLK GİDİLECEK", kazazedenin renginde büyük kutu.
 //   - Yalnız kontrol zamanı geldi (göz, sensör): "SIRADAKİ KONTROL", koyu kutu. Yeşil biri
 //     kırmızılardan önce gidilecek sanılmasın diye kırmızılara bakıldığı da yazar.
-//   - Gidilecek kimse yok: sıradaki kontrole kalan süre.
+//   - Şu an gidilecek kimse yok: kaç kazazedeye bakıldığı, sıradaki kontrolün kimde ve kaç
+//     dakika sonra olduğu.
 void siradakiKutusu(const Canta& canta, const EkranBilgisi& e, const int liste[], int n,
                     uint32_t simdiMs) {
   char s[48];
@@ -273,13 +292,23 @@ void siradakiKutusu(const Canta& canta, const EkranBilgisi& e, const int liste[]
 
   if (!e.siraVar) {
     yuvarlakKutu(8, 290, kSolEn - 16, 130, kGrafikZemini);
-    yaz(orta, 302, 18, true, kGri, "GİDİLECEK KİMSE YOK", 1);
+    yaz(orta, 298, 18, true, kGri, "ŞU AN GİDİLECEK YOK", 1);
     if (hepsineBakildi(canta, liste, n, simdiMs, false)) {
-      yaz(orta, 334, 20, true, kYesilYazi, "✓ Herkese bakıldı", 1);
+      std::snprintf(s, sizeof s, "✓ %d kazazedeye bakıldı", n);
+      yaz(orta, 324, 18, true, kYesilYazi, s, 1);
     }
-    if (e.kalanSn >= 0) {
-      std::snprintf(s, sizeof s, "Kontrol %d dk sonra", e.kalanSn / 60 + 1);
-      yaz(orta, 376, 18, false, kGri, s, 1);
+    int32_t kalanMs = 0;
+    const int sonraki = sonrakiKontrol(canta, e, liste, n, simdiMs, kalanMs);
+    if (sonraki >= 0) {
+      const Renk renk = canta.degerler(sonraki, simdiMs).renk;
+      yaz(orta + 2, 358, 18, false, kBeyaz, "Sıradaki", 2);
+      yuvarlakKutu(orta + 10, 352, 70, 32, renkRengi(renk));
+      std::snprintf(s, sizeof s, "H%02d", sonraki + 1);
+      yaz(orta + 45, 356, 20, true, yaziRengi(renk), s, 1);
+      const int dk = (kalanMs + 59999) / 60000;  // yukarı yuvarlanır
+      if (dk > 0) std::snprintf(s, sizeof s, "%d dk sonra göz kontrolü", dk);
+      else std::snprintf(s, sizeof s, "az sonra göz kontrolü");  // merkez yeni açıldı
+      yaz(orta, 391, 18, false, kBeyaz, s, 1);
     }
     return;
   }
