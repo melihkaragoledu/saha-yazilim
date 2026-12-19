@@ -81,12 +81,13 @@ yeniden başlatır.
 sh ~/triyaj-yazilim/donanim/merkez/deneme.sh
 ```
 
-Açık olan merkez programı kapanır, ekrana 10 sanal kazazede gelir (simülatörün deprem
-senaryosu, 13. dakikadan başlar). **Değerler gerçek ölçüm değildir:** her sayfada ve QR'da
+Açık olan merkez programı kapanır, ekrana 10 sanal kazazede gelir (simülatörün öncelik
+senaryosu; tablo boş başlar, ATT 20. dakikada gelir). **Değerler gerçek ölçüm değildir:** her sayfada ve QR'da
 "DENEME · ÖRNEK VERİ" yazar. Wi-Fi ağı gerekmez, `kit.bin` kaydı değişmez.
 
 - "DENEME · ÖRNEK VERİ" yazısının altında örnek olay başlayalı geçen süre yazar. Yazıya
-  dokununca (ya da sağ ok tuşuyla) 1 dakika ileri gider.
+  dokununca (ya da sağ ok tuşuyla) 1 dakika ileri gider. Arada biri kötüleşirse ya da sensörü
+  çıkarsa tam o anda durur; "İLK GİDİLECEK" kutusu kaçırılmaz. Sonra yeniden dokunun.
 - "Yeni olay" → "Evet": deneme baştan başlar.
 - ESC ile kapanır. Pi yeniden açılınca normal program yine kendiliğinden gelir.
 

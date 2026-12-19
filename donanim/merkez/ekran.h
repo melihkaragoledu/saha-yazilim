@@ -48,6 +48,7 @@ struct EkranSecimi {
   bool yeniOlay = false;     // "Evet" denildi: main eski olayı arşive yazar, kiti boşaltır
   bool arsivHatasi = false;  // arşiv yazılamadı: yeni olay başlamadı, sayfada yazılır
   bool deneme = false;       // deneme modu (deneme.cpp): ekranda ve QR'da örnek veri yazar
+  bool attGeldi = false;     // deneme modu: örnek olay bitti, üst bantta yazar
 };
 
 // Yazı tiplerini açar (ör. DejaVuSans.ttf ve DejaVuSans-Bold.ttf). Döner: açıldı mı.

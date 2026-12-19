@@ -1081,6 +1081,7 @@ void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uin
     char s[64];
     std::snprintf(s, sizeof s, "Olay başlayalı %u dk %u sn oldu",
                   static_cast<unsigned>(simdiMs / 60000), static_cast<unsigned>(simdiMs / 1000 % 60));
+    if (secim.attGeldi) std::snprintf(s, sizeof s, "ATT geldi: Olay özeti'ne dokun");
     yaz(kDenemeX + kDenemeEn / 2, 32, 18, false, kSiyah, s, 1);
   } else if (secim.deneme) {
     yuvarlakKutu(140, 12, 270, 40, kTuruncu);

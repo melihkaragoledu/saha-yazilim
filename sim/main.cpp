@@ -2,7 +2,7 @@
 // kol ünitesinin göstereceği QR metinlerini yazar.
 //
 // Kullanım: simulator [senaryo] [tohum] [html]
-//   senaryo: deprem (varsayılan), okul, kalabalik
+//   senaryo: deprem (varsayılan), okul, kalabalik, oncelik
 //   tohum:   rastgele sayıların tohumu (varsayılan 1); aynı tohum aynı sonucu verir.
 //   html:    verilirse QR resimleri bu dosyaya da çizilir (telefonla okutup denemek için).
 

@@ -6,6 +6,9 @@
 //              biten, kıpırdayan; korkmuş çocuk ve nefesi çok hızlı bebek.
 //   okul       Okulda bayılan bir öğrenci; ATT 12. dakikada. Nabzı birkaç dakikada düzelir.
 //   kalabalik  12 kazazede, kitte 10 bileklik; ATT 30. dakikada.
+//   oncelik    10 kazazede, ATT 20. dakikada. İlk bakışlar sürerken biri kötüleşir, birinin
+//              nefesi ve sonra nabzı durur: öncelik sırası değişir. Merkezin deneme modu bunu
+//              gösterir.
 
 #pragma once
 

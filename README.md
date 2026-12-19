@@ -69,7 +69,7 @@ Cihazlar: bileklikler PlatformIO ile derlenip yüklenir; merkez Raspberry Pi'nin
 ./onizleme.exe ekran.html 320 240
 ```
 
-- **simulator:** İlk sözcük senaryo (`deprem`, `okul` ya da `kalabalik`), ikincisi tohum. Aynı tohum hep aynı sonucu verir. Üçüncü sözcük verilirse QR'lar o HTML dosyasına da çizilir.
+- **simulator:** İlk sözcük senaryo (`deprem`, `okul`, `kalabalik` ya da `oncelik`), ikincisi tohum. Aynı tohum hep aynı sonucu verir. Üçüncü sözcük verilirse QR'lar o HTML dosyasına da çizilir.
 - **onizleme:** Personel bilekliğinin bütün ekran sayfalarını bir HTML dosyasına çizer. Ekran varsayılan olarak 480 × 320 piksel; başka bir boy için eni ve boyu yazılır.
 
 `ornekler/qr_ornek.html` ve `ornekler/ekran_onizleme.html` bu komutlarla üretildi (`deprem 1` ve varsayılan ekran boyu).

@@ -1,13 +1,13 @@
 // Merkezin deneme modu: bileklik olmadan ekranı görmek ve göstermek için.
 //
-// Ekrana simülatörün deprem senaryosu gelir (sim/senaryolar.h): 10 sanal kazazede, bir sanal
+// Ekrana simülatörün öncelik senaryosu gelir (sim/senaryolar.h): 10 sanal kazazede, bir sanal
 // personel. Değerler gerçek ölçüm değildir; her sayfada ve QR'da "DENEME · ÖRNEK VERİ" yazar.
 // Ağ açılmaz, gerçek kayıtlara dokunulmaz (kit.bin, olay_001.bin...): "Eski olaylar"
-// sayfası için üç örnek olay geçici bir klasöre yazılır, kapanınca silinir.
+// sayfası için dört örnek olay geçici bir klasöre yazılır, kapanınca silinir.
 //
-// Olay 13. dakikadan başlar ki tablo ve grafikler dolu gelsin; sonra gerçek hızda ilerler,
-// 40. dakikada (ATT geldi) durur.
-//   - Tablodaki "DENEME" yazısına dokununca ya da sağ ok tuşuyla: 1 dakika ileri.
+// Olay boş tabloyla başlar, gerçek hızda ilerler, 20. dakikada (ATT geldi) durur.
+//   - Tablodaki "DENEME" yazısına dokununca ya da sağ ok tuşuyla: 1 dakika ileri. Arada biri
+//     için çağrı çıkarsa ("İLK GİDİLECEK H05") tam o anda durur, çağrı kaçmaz.
 //   - Yeni olay → Evet: süren örnek olay arşive geçer, deneme baştan başlar.
 //   - ESC: kapanır.
 //
@@ -30,13 +30,20 @@
 
 namespace {
 
-constexpr int kBaslangicDk = 13;
-
 // std::optional: "Yeni olay"da deneme baştan kurulabilsin diye.
 std::optional<Simulasyon> sim;
 
-void ilerlet(int saniye) {
-  for (int i = 0; i < saniye; ++i) sim->saniye();
+// 1 dakika ileri; bir kazazede için yeni çağrı çıkarsa o anda durur. Yeni kazazedeye gitmek
+// (bileklik takılacak) çağrı sayılmaz: ilk bakışlarda her dakika olur.
+void dakikaIleriAl() {
+  EkranBilgisi once = sim->canta().ekranBilgisi(sim->simdi());
+  for (int i = 0; i < 60; ++i) {
+    sim->saniye();
+    const EkranBilgisi e = sim->canta().ekranBilgisi(sim->simdi());
+    const bool ayni = once.siraVar && once.siraKazazede == e.siraKazazede && once.sebep == e.sebep;
+    if (e.siraVar && e.siraKazazede >= 0 && !ayni) return;
+    once = e;
+  }
 }
 
 void senaryoKur(const Senaryo& s) {
@@ -46,8 +53,7 @@ void senaryoKur(const Senaryo& s) {
 }
 
 void denemeBaslat() {
-  senaryoKur(senaryolar()[0]);  // deprem
-  ilerlet(kBaslangicDk * 60);
+  senaryoKur(senaryolar()[3]);  // öncelik
 }
 
 bool arsiveYaz() {
@@ -145,7 +151,7 @@ int main() {
     }
 
     if (dakikaIleri) {
-      ilerlet(60);
+      dakikaIleriAl();
       secim.dokunmaMs = sim->simdi();  // atlanan dakika sayfayı kapatmasın
       ciz = true;
     }
@@ -155,6 +161,7 @@ int main() {
       ciz = true;
     }
     if (ciz) {
+      secim.attGeldi = sim->bitti();
       ekraniCiz(cizici, sim->canta(), secim, sim->simdi());
       SDL_RenderPresent(cizici);
       ciz = false;

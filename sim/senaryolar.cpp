@@ -111,6 +111,58 @@ Senaryo kalabalik() {
   return s;
 }
 
+// Öncelik sırası ilk bakışlar sürerken değişir. Deneme modu bunu gösterir.
+Senaryo oncelik() {
+  Senaryo s;
+  s.ad = "oncelik";
+  s.tarif = "Öncelik: 10 kazazede, tek personel, ATT 20. dakikada.";
+  s.ayar.attMs = dakika(20);
+  std::vector<SanalKazazede>& v = s.kazazedeler;
+
+  v.push_back(kazazede("bacağı kırık", Yas::Yetiskin, fizyoloji(16, 88, 98)));
+  v.back().oyku = oyku(Oyku::Dusme);
+
+  // İç kanama: yeşil başlar, 4. dakikadan sonra sarı, 15. dakikadan sonra kırmızı olur.
+  {
+    SanalKazazede k = kazazede("iç kanama", Yas::Yetiskin, fizyoloji(17, 92, 98));
+    k.degis(dakika(3.5), dakika(4.5), fizyoloji(19, 110, 96));
+    k.degis(dakika(14), dakika(16), fizyoloji(27, 134, 91));
+    k.oyku = oyku(Oyku::Enkaz);
+    v.push_back(k);
+  }
+
+  // Kırmızı: nefes çok hızlı, oksijen düşük.
+  v.push_back(kazazede("zor nefes alıyor", Yas::Yetiskin, fizyoloji(34, 116, 88)));
+  v.back().oyku = oyku(Oyku::Enkaz);
+
+  // Çocuk: korkmuş, nabzı hızlı ama çocuk için normal.
+  v.push_back(kazazede("korkmuş çocuk", Yas::Cocuk, fizyoloji(28, 120, 98)));
+
+  // Sarı; 8. dakikada nefesi durur (kırmızı), 11. dakikada nabzı da durur (mor).
+  {
+    SanalKazazede k = kazazede("göğsü ezilmiş", Yas::Yetiskin, fizyoloji(24, 108, 94));
+    k.degis(dakika(8), dakika(8), fizyoloji(0, 108, 94));
+    k.degis(dakika(11), dakika(11), fizyoloji(0, 0, 94));
+    k.oyku = oyku(Oyku::Enkaz);
+    v.push_back(k);
+  }
+
+  v.push_back(kazazede("başı kanıyor", Yas::Yetiskin, fizyoloji(18, 112, 97)));
+  v.back().oyku = oyku(Oyku::Dusme) + oyku(Oyku::KafaCarpmasi);
+  v.push_back(kazazede("eli kesik", Yas::Yetiskin, fizyoloji(17, 92, 97)));
+
+  // Bebek: nefesi dakikada 52, kritik: kırmızı.
+  v.push_back(kazazede("bebek", Yas::Bebek, fizyoloji(52, 160, 95)));
+  v.push_back(kazazede("kolu yanık", Yas::Yetiskin, fizyoloji(22, 98, 96)));
+  v.back().oyku = oyku(Oyku::Yanik);
+
+  // Bilekliği 17. dakikada gevşer.
+  v.push_back(kazazede("kolu sıkışmış", Yas::Yetiskin, fizyoloji(15, 84, 98)));
+  v.back().arizaEkle(dakika(17), Ariza::BileklikCikti);
+  v.back().oyku = oyku(Oyku::Enkaz);
+  return s;
+}
+
 }  // namespace
 
-std::vector<Senaryo> senaryolar() { return {deprem(), okul(), kalabalik()}; }
+std::vector<Senaryo> senaryolar() { return {deprem(), okul(), kalabalik(), oncelik()}; }
