@@ -63,36 +63,42 @@ int sigmayanSayisi = 0;
 // Örnek QR metinleri (elle yazıldı). Gerçek QR'lar: ornekler/qr_ornek.html.
 const char* kOrnekOzet =
     "TRİYAJ-360 · Kit 007\n"
-    "6 kazazede, öncelik sırasıyla\n"
-    "\n🔴 KIRMIZI (2)\n"
-    "H02\nNefes 32, nabız 124, oksijen %91\n"
-    "H04\nNefes yok, nabız ?, oksijen ?\n"
-    "\n⚪ BELİRSİZ (1)\n"
-    "H06\nNefes ?, nabız ?, oksijen ?\n"
-    "\n🟡 SARI (1)\n"
-    "H05 çocuk\nNefes 30, nabız 150, oksijen %95\n"
-    "\n🟢 YEŞİL (1)\n"
-    "H01\nNefes 16, nabız 88, oksijen %98\n"
+    "6 kazazede\n"
+    "Değerler: QR oluştuğu andaki son ölçümler\n"
     "\n🟣 MOR (1)\n"
-    "H03\nNefes yok, nabız yok, oksijen ?\n";
+    "Yaşam belirtisi alınamadı, önceliğine ATT karar verir\n"
+    "H03, 6 dakikadır\n"
+    "\nGİTME SIRASI\n"
+    "🔴 KIRMIZI (2)\n"
+    "1. H04\nNefes yok, nabız ?, oksijen ?\n"
+    "2. H02\nNefes 32, nabız 124, oksijen %91\n"
+    "\n⚪ BELİRSİZ (1)\n"
+    "3. H06\nNefes ?, nabız ?, oksijen ?\n"
+    "\n🟡 SARI (1)\n"
+    "4. H05 çocuk\nNefes 30, nabız 150, oksijen %95\n"
+    "\n🟢 YEŞİL (1)\n"
+    "5. H01\nNefes 16, nabız 88, oksijen %98\n";
 const char* kOrnekKazazede =
     "TRİYAJ-360 · 007-H01\n"
     "🔴 KIRMIZI · kritik: nefes hızı\n"
     "\n"
+    "SON DEĞERLER (QR oluştuğu an)\n"
     "Nefes: 32/dk\n"
     "Nabız: 124/dk\n"
     "Oksijen: %91\n"
+    "\n"
     "Yaş grubu: yetişkin\n"
-    "Öykü: enkaz altında kalma\n"
-    "Son bakış: 4 dk önce\n"
+    "Olay: enkaz altında kalma\n"
+    "Personel en son 4 dk önce baktı\n"
+    "Takip süresi: 34 dakika\n"
     "\n"
-    "SON 30 DAKİKA (eskiden yeniye)\n"
-    "Nefes: 18-32\n▁▁▁▁▂▂▂▂▃▃▃▃▄▄▄▄·▅▅▅▆▆▆▆▇▇▇▇██\n"
-    "Nabız: 94-123\n▁▁▁▁▁▂▂▂▂▃▃▃▃▄▄▄▄▅▅▅▅▆▆▆▆▇▇▇▇█\n"
-    "Oksijen: 91-97\n█▆▆▆▆▆▅▅▅▅▅▄▄▄▄▄▃▃▃▃▃▂▂▂▂▂▁▁▁▁\n"
-    "Renk (baş harfi):\nYYYYYYSSSSSSSSSSSSSSSSSSSSKKKK\n"
-    "\n"
-    "Kayıt: 34 dk\n";
+    "DEĞİŞİM (1 dakikalık ortalamalar)\n"
+    "30 dk önce 🟢 nefes 18, nabız 94, oksijen %97\n"
+    "20 dk önce 🟡 nefes 22, nabız 104, oksijen %95\n"
+    "10 dk önce 🟡 nefes 27, nabız 114, oksijen %93\n"
+    "5 dk önce 🟡 nefes 30, nabız 119, oksijen %92\n"
+    "Son dakika 🔴 nefes 32, nabız 124, oksijen %91\n"
+    "Renk: 24 dk önce SARI, 3 dk önce KIRMIZI oldu\n";
 
 // --- Kol ünitesine gelen mesajlar ve personelin düğmeleri ---
 
@@ -427,17 +433,17 @@ void sayfalar() {
                                  "gelir). Tekrar ziyarette de bu ekran en az 10 saniye kalır.");
   e.karar.renk = Renk::Sari;
 
-  // Menü ve öykü, ziyaret sürerken.
+  // Menü ve olay, ziyaret sürerken.
   bas("Menü");
   ekranCiz("Menü (ziyarette)", "Ziyaretin her ekranında açılabilir.");
-  bas("Öykü");
+  bas("Olay");
   bas("İşaretle");
-  ekranCiz("Öykü", "Kazazedenin başına gelen; ATT için QR'a girer. \"Sonraki\" ile beş "
-                   "öykü sırayla gelir.");
+  ekranCiz("Olay", "Kazazedenin başına gelen; ATT için QR'a girer. \"Sonraki\" ile beş "
+                   "olay sırayla gelir.");
   bas("Sonraki");
   bas("Sonraki");
   bas("Sonraki");
-  ekranCiz("Öykü (en uzun yazı)", "Beş öykünün en uzunu.");
+  ekranCiz("Olay (en uzun yazı)", "Beş olayın en uzunu.");
   bas("Tamam");
 
   // Ziyaret sürerken H-08 kırmızıya döner.

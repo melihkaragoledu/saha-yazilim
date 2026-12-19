@@ -68,7 +68,7 @@ struct SanalKazazede {
   int degisimSayisi = 0;
   ArizaOlayi ariza[kEnFazlaAriza];
   int arizaSayisi = 0;
-  uint8_t oyku = 0;              // personelin ilk ziyarette işaretlediği öykü (değerlerin toplamı)
+  uint8_t oyku = 0;              // personelin ilk ziyarette işaretlediği olay (değerlerin toplamı)
 
   // t anındaki gerçek durum.
   Fizyoloji durum(uint32_t t) const;

@@ -18,9 +18,9 @@
 //       Uyari  ziyaret sürerken başka bir kazazede kırmızıya döndü, nefesi ya da nabzı durdu
 //              ya da kırmızıda nefesi geri geldi (sira.h, acilGit): "Git" ziyareti bırakır
 //              (o ana kadar girilenler kayda yazılır), "Kal" ziyarete döner.
-//       Menu   kazazedenin numarası ("Kaz. No: H-03") ve öyküsü, ATT için QR; ziyarette
+//       Menu   kazazedenin numarası ("Kaz. No: H-03") ve olayı, ATT için QR; ziyarette
 //              "ziyareti bitir", ziyaret yokken test modu.
-//       Oyku   son ziyaretin kazazedesinin öyküsü: düşme, yanık...
+//       Oyku   son ziyaretin kazazedesinin olayı: düşme, yanık...
 //       Qr     ATT için QR: önce olay özeti, "Sonraki" ile her kazazede. Dakikada bir
 //              yenilenir (danışman: dinamik QR). Gizlilik için 5 dakika düğmeye
 //              basılmazsa kapanır (öneri).
@@ -135,7 +135,7 @@ class KolUnitesi {
   }
 
  private:
-  // Personelin düğmeyle yaptığı işler. "Tamam" (öykü) "Geri" ile aynı işi yapar.
+  // Personelin düğmeyle yaptığı işler. "Tamam" (olay) "Geri" ile aynı işi yapar.
   enum class Is {
     Menu, Geri, Bakilmamis, Yetiskin, Cocuk, Bebek, YasSor, Bitir, Git, Kal,
     Oyku, Isaretle, OykuSonraki, Qr, QrSonraki, Kapat, Test, TestSonraki, Sifirla
@@ -182,8 +182,8 @@ class KolUnitesi {
   Titresim titresim_ = Titresim::Yok;
 
   int oykuKazazede_ = -1;
-  int oykuSira_ = 0;               // öykü sayfasında gösterilen öykü
-  uint8_t oyku_[kKitBoyu] = {};    // işaretlenen öyküler (çanta da tutar), değerlerin toplamı
+  int oykuSira_ = 0;               // olay sayfasında gösterilen olay
+  uint8_t oyku_[kKitBoyu] = {};    // işaretlenen olaylar (çanta da tutar), değerlerin toplamı
 
   int qrKazazede_ = -1;            // QR sayfasındaki metin; -1 = olay özeti
   uint32_t qrIstekMs_ = 0;         // QR metninin son istendiği an

@@ -108,7 +108,8 @@ struct Kazazede {
   bool nefesYokGoruldu = false;  // bir kez "nefes yok" görüldü: kırmızı kalır
   bool olculdu = false;          // en az bir ziyaret bitti
   uint32_t sonZiyaretMs = 0;     // son ziyaretin bittiği zaman
-  // Son ziyaret bittiğindeki renk: sıra, kötüleşmeyi buna göre anlar.
+  // Son ziyaret bittiğindeki renk: sıra, kötüleşmeyi buna göre anlar. Kırmızı görülen
+  // kazazede sonradan düzelirse sarı olur: yeniden kırmızı olunca personel yine çağrılır.
   Renk ziyaretRengi = Renk::Belirsiz;
   // Son ziyaret biterken nefes yoktu: nefes geri gelirse sıra hemen gönderir (sira.h).
   bool ziyaretteNefesYok = false;
@@ -120,21 +121,21 @@ struct Kazazede {
   bool nabizVardi = false;
   Bileklik bileklik;             // nabız ve oksijen
   Kanul solunum;                 // solunum sensörü
-  uint8_t oyku = 0;              // olay öyküsü: öykü değerlerinin toplamı; rengi etkilemez, kayda girer
+  uint8_t oyku = 0;              // olay (düşme, yanık...): olay değerlerinin toplamı; rengi etkilemez, kayda girer
   Gecmis gecmis;                 // dakika kayıtları
   DakikaToplami dakika;          // sürmekte olan dakika
   RenkFiltresi renkFiltresi;     // renk titremesi önlemi
 };
 
-// Olay öyküsü: personelin gördüğü ya da duyduğu, ATT'nin bilmesi gereken olay. Rengi
+// Olay (kodda "oyku"): personelin gördüğü ya da duyduğu, ATT'nin bilmesi gereken olay. Rengi
 // etkilemez (danışman: renk olaya değil üç değere bakar); kayda ve QR'a girer. Personel
 // kol ünitesinden istediği an işaretler ya da kaldırır (ekranı 9. adımda). Liste öneri;
 // danışman değiştirebilir.
 enum class Oyku : uint8_t { Dusme, KafaCarpmasi, Bayilma, Enkaz, Yanik };
 constexpr int kOykuSayisi = 5;
 
-// Kayıtta öyküler tek bir sayıda tutulur: her öykünün bir değeri var (1, 2, 4, 8, 16), sayı
-// işaretli öykülerin değerlerinin toplamı. Ör. 9 = 1 + 8: düşme ve enkaz altında kalma.
+// Kayıtta olaylar tek bir sayıda tutulur: her olayın bir değeri var (1, 2, 4, 8, 16), sayı
+// işaretli olayların değerlerinin toplamı. Ör. 9 = 1 + 8: düşme ve enkaz altında kalma.
 constexpr int kOykuDegeri[kOykuSayisi] = {1, 2, 4, 8, 16};
 constexpr int kOykuEnFazla = 31;  // hepsi işaretli: 1 + 2 + 4 + 8 + 16
 

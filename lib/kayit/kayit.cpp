@@ -111,16 +111,6 @@ const char* renkDairesi(Renk r) {
   }
 }
 
-char renkHarfi(Renk r) {
-  switch (r) {
-    case Renk::Kirmizi: return 'K';
-    case Renk::Sari: return 'S';
-    case Renk::Yesil: return 'Y';
-    case Renk::Mor: return 'M';
-    default: return '?';
-  }
-}
-
 const char* adimAdi(Adim a) {
   switch (a) {
     case Adim::Solunum: return "nefes";
@@ -142,8 +132,6 @@ const char* yasAdi(Yas y) {
 
 const char* kOykuAdi[kOykuSayisi] = {"düşme", "kafa çarpması", "bayılma", "enkaz altında kalma",
                                      "yanık"};
-
-const char* kCubuk[8] = {"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"};
 
 // "yok", "18" (birimle: "18/dk") ya da "?".
 void hizYaz(char* s, int boyut, Cevap var, int hiz, bool birim) {
@@ -167,11 +155,34 @@ void spo2Yaz(char* s, int boyut, int spo2) {
   }
 }
 
-// ATT'nin sırasında a (a. bileklik), b'den önce mi gelir? Önce renk (kırmızı, belirsiz,
-// sarı, yeşil, mor), sonra bileklik numarası.
-bool attOnce(Renk a, int ia, Renk b, int ib) {
-  if (a != b) return renkSirasi(a) < renkSirasi(b);
-  return ia < ib;
+// ATT'nin sırasındaki yer, küçük olan önce. Mor en üstte yazılır (karar ATT'nin), sonra
+// kırmızı, belirsiz, sarı, yeşil. Kırmızıların içinde önce şu an nefesi ya da nabzı
+// olmayan, sonra nefesi bir kez durmuş olan, sonra ötekiler.
+int attYeri(const Kazazede& k, Renk renk) {
+  if (renk == Renk::Mor) return 0;
+  if (renk == Renk::Kirmizi) {
+    const Bulgular& b = k.bulgular;
+    if (b.nefesAliyor == Cevap::Hayir || b.nabizVar == Cevap::Hayir) return 1;
+    if (k.nefesYokGoruldu) return 2;
+    return 3;
+  }
+  return 4 + renkSirasi(renk);
+}
+
+// Kayıt kaç dakika önce bitti.
+int kacDkOnce(const DakikaKaydi& d, uint32_t simdiMs) {
+  return static_cast<int>(farkMs(simdiMs, d.bitisMs) / kDakikaMs);
+}
+
+// Kazazede kaç dakikadır mor: sondan geriye, kesintisiz mor dakikalar. Kayıt yoksa 0.
+int morDakikasi(const Kazazede& k, uint32_t simdiMs) {
+  int dk = 0;
+  for (int i = k.gecmis.adet() - 1; i >= 0; --i) {
+    const DakikaKaydi& d = k.gecmis.kayit(i);
+    if (d.renk != Renk::Mor) break;
+    dk = kacDkOnce(d, simdiMs);
+  }
+  return dk;
 }
 
 // Sensör sorunu varsa adı; yoksa nullptr.
@@ -184,46 +195,56 @@ const char* sorunAdi(SensorDurumu d) {
   }
 }
 
-// Bir değerin son dakikalarını yazıyla çizer: üstte adı, en küçük ve en büyük değeri,
-// altında her dakika bir çubuk; en küçük değer ▁, en büyük █. Ölçüm olmayan dakika (-1) "·".
-// Değer hiç değişmediyse çubuk çizilmez.
-void grafik(Yazici& y, const char* ad, const int degerler[], int adet) {
-  int enKucuk = -1;
-  int enBuyuk = -1;
-  bool bosVar = false;
-  for (int i = 0; i < adet; ++i) {
-    const int v = degerler[i];
-    if (v < 0) {
-      bosVar = true;
-      continue;
-    }
-    if (enKucuk < 0 || v < enKucuk) enKucuk = v;
-    if (v > enBuyuk) enBuyuk = v;
-  }
-  if (enBuyuk < 0) {
-    y.ekle("%s: ölçüm yok\n", ad);
-    return;
-  }
-  if (enBuyuk == enKucuk && !bosVar) {
-    y.ekle("%s: hep %d\n", ad, enBuyuk);
-    return;
-  }
-  if (enBuyuk == enKucuk) {
-    y.ekle("%s: %d\n", ad, enBuyuk);
-  } else {
-    y.ekle("%s: %d-%d\n", ad, enKucuk, enBuyuk);
-  }
-  for (int i = 0; i < adet; ++i) {
-    const int v = degerler[i];
-    if (v < 0) {
-      y.ekle("·");
-    } else if (enBuyuk == enKucuk) {
-      y.ekle("%s", kCubuk[3]);
-    } else {
-      y.ekle("%s", kCubuk[(v - enKucuk) * 7 / (enBuyuk - enKucuk)]);
+// Bir dakikanın satırı: "10 dk önce 🟡 nefes 24, nabız 96, oksijen %94". Değerler o
+// dakikanın ortalaması.
+void dakikaSatiri(Yazici& y, const char* zaman, const DakikaKaydi& d) {
+  char nefes[16], nabiz[16], spo2[16];
+  hizYaz(nefes, sizeof nefes, d.nefesYok ? Cevap::Hayir : Cevap::Evet, d.nefes, false);
+  hizYaz(nabiz, sizeof nabiz, d.nabizYok ? Cevap::Hayir : Cevap::Evet, d.nabiz, false);
+  spo2Yaz(spo2, sizeof spo2, d.spo2);
+  y.ekle("%s %s nefes %s, nabız %s, oksijen %s\n", zaman, renkDairesi(d.renk), nefes, nabiz, spo2);
+}
+
+// Son 30 dakikadan beş an: 30, 20, 10 ve 5 dakika önce ve son dakika. Kaydı olmayan an
+// yazılmaz.
+void degisimYaz(Yazici& y, const Gecmis& g, uint32_t simdiMs) {
+  const int anlar[4] = {30, 20, 10, 5};
+  char zaman[24];
+  y.ekle("\nDEĞİŞİM (1 dakikalık ortalamalar)\n");
+  for (int a = 0; a < 4; ++a) {
+    for (int i = 0; i < g.adet() - 1; ++i) {
+      if (kacDkOnce(g.kayit(i), simdiMs) != anlar[a]) continue;
+      std::snprintf(zaman, sizeof zaman, "%d dk önce", anlar[a]);
+      dakikaSatiri(y, zaman, g.kayit(i));
+      break;
     }
   }
-  y.ekle("\n");
+  const DakikaKaydi& son = g.kayit(g.adet() - 1);
+  const int dk = kacDkOnce(son, simdiMs);
+  std::snprintf(zaman, sizeof zaman, "%d dk önce", dk);
+  dakikaSatiri(y, dk <= 0 ? "Son dakika" : zaman, son);
+}
+
+// Renk son 30 dakikada ne zaman değişti; en çok son üç değişim, eskiden yeniye:
+// "Renk: 27 dk önce SARI, 9 dk önce KIRMIZI oldu".
+void renkDegisimiYaz(Yazici& y, const Gecmis& g, uint32_t simdiMs) {
+  int degisen[3];  // yeniden eskiye
+  int n = 0;
+  for (int i = g.adet() - 1; i > 0 && n < 3; --i) {
+    if (kacDkOnce(g.kayit(i), simdiMs) > kGrafikDakika) break;
+    if (g.kayit(i).renk == g.kayit(i - 1).renk) continue;
+    degisen[n] = i;
+    ++n;
+  }
+  if (n == 0) return;
+  y.ekle("Renk:");
+  for (int j = n - 1; j >= 0; --j) {
+    const DakikaKaydi& d = g.kayit(degisen[j]);
+    const int dk = kacDkOnce(d, simdiMs);
+    if (dk > 0) y.ekle(" %d dk önce", dk);
+    else y.ekle(" az önce");
+    y.ekle(" %s%s", renkAdi(d.renk), j > 0 ? "," : " oldu\n");
+  }
 }
 
 }  // namespace
@@ -506,15 +527,17 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
   if (adet < 0 || adet > kOzetEnFazla || kitNo < 1 || kitNo > 999) return -1;
 
   // Kullanılan bileklikler ATT sırasıyla: her yeni bileklik, kendinden sonra gelenler bir
-  // sağa kaydırılarak yerine konur.
+  // sağa kaydırılarak yerine konur. Yeri aynı olanlar bileklik numarasıyla kalır.
   int sira[kOzetEnFazla];
   Renk renk[kOzetEnFazla];
+  int yer[kOzetEnFazla];
   int n = 0;
   for (int i = 0; i < adet; ++i) {
     if (!kullanimda(kazazedeler[i], simdiMs)) continue;
     renk[i] = kazazedeKarari(kazazedeler[i], simdiMs).renk;
+    yer[i] = attYeri(kazazedeler[i], renk[i]);
     int j = n;
-    while (j > 0 && attOnce(renk[i], i, renk[sira[j - 1]], sira[j - 1])) {
+    while (j > 0 && yer[i] < yer[sira[j - 1]]) {
       sira[j] = sira[j - 1];
       --j;
     }
@@ -528,9 +551,11 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
     y.ekle("Henüz kazazede yok\n");
     return y.sonuc();
   }
-  y.ekle("%d kazazede, öncelik sırasıyla\n", n);
+  y.ekle("%d kazazede\nDeğerler: QR oluştuğu andaki son ölçümler\n", n);
 
   bool yildizVar = false;
+  int no = 0;  // gitme sırasındaki yer
+
   for (int s = 0; s < n; ++s) {
     const int i = sira[s];
     // Rengin ilk kazazedesi: önce rengin başlığı, kaç kazazede olduğuyla.
@@ -539,16 +564,28 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
       for (int j = 0; j < n; ++j) {
         if (renk[sira[j]] == renk[i]) ++sayi;
       }
-      y.ekle("\n%s %s (%d)\n", renkDairesi(renk[i]), renkAdi(renk[i]), sayi);
+      if (renk[i] != Renk::Mor && no == 0) y.ekle("\nGİTME SIRASI\n");
+      else y.ekle("\n");
+      y.ekle("%s %s (%d)\n", renkDairesi(renk[i]), renkAdi(renk[i]), sayi);
+      if (renk[i] == Renk::Mor) y.ekle("Yaşam belirtisi alınamadı, önceliğine ATT karar verir\n");
     }
 
     const Kazazede& k = kazazedeler[i];
     const Bulgular& b = k.bulgular;
+    if (renk[i] == Renk::Mor) {  // nefes ve nabız yok; değer yerine kaç dakikadır böyle olduğu
+      y.ekle("H%02d", i + 1);
+      if (b.yas != Yas::Yetiskin) y.ekle(" %s", yasAdi(b.yas));
+      const int dk = morDakikasi(k, simdiMs);
+      if (dk > 0) y.ekle(", %d dakikadır", dk);
+      y.ekle("\n");
+      continue;
+    }
+    ++no;
     char nefes[16], nabiz[16], spo2[16];  // her sayı sığsın
     hizYaz(nefes, sizeof nefes, b.nefesAliyor, b.solunumHizi, false);
     hizYaz(nabiz, sizeof nabiz, b.nabizVar, b.nabizHizi, false);
     spo2Yaz(spo2, sizeof spo2, b.spo2);
-    y.ekle("H%02d", i + 1);
+    y.ekle("%d. H%02d", no, i + 1);
     if (k.nefesYokGoruldu && b.nefesAliyor != Cevap::Hayir) {  // durmuştu, geri geldi
       y.ekle("*");
       yildizVar = true;
@@ -591,14 +628,15 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
   hizYaz(nefes, sizeof nefes, b.nefesAliyor, b.solunumHizi, true);
   hizYaz(nabiz, sizeof nabiz, b.nabizVar, b.nabizHizi, true);
   spo2Yaz(spo2, sizeof spo2, b.spo2);
-  y.ekle("Nefes: %s\nNabız: %s\nOksijen: %s\n", nefes, nabiz, spo2);
+  y.ekle("SON DEĞERLER (QR oluştuğu an)\n");
+  y.ekle("Nefes: %s\nNabız: %s\nOksijen: %s\n\n", nefes, nabiz, spo2);
   if (k.turSecildi) {
     y.ekle("Yaş grubu: %s\n", yasAdi(b.yas));
   } else {
     y.ekle("Yaş grubu: seçilmedi\n");
   }
   if (k.oyku != 0) {
-    y.ekle("Öykü:");
+    y.ekle("Olay:");
     bool ilk = true;
     for (int i = 0; i < kOykuSayisi; ++i) {
       if (!oykuVar(k, static_cast<Oyku>(i))) continue;
@@ -611,9 +649,9 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
   if (k.olculdu) {
     int32_t gecen = farkMs(simdiMs, k.sonZiyaretMs);
     if (gecen < 0) gecen = 0;
-    y.ekle("Son bakış: %d dk önce\n", static_cast<int>(gecen / kDakikaMs));
+    y.ekle("Personel en son %d dk önce baktı\n", static_cast<int>(gecen / kDakikaMs));
   } else {
-    y.ekle("İlk bakış bitmedi\n");
+    y.ekle("Personelin ilk bakışı bitmedi\n");
   }
 
   // Yerinde olmayan sensörler: değerleri eski olabilir.
@@ -634,27 +672,16 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
   }
 
   const Gecmis& g = k.gecmis;
-  if (g.adet() > 0) {
-    int bas = 0;  // son kGrafikDakika dakika
-    if (g.adet() > kGrafikDakika) bas = g.adet() - kGrafikDakika;
-    const int n = g.adet() - bas;  // en çok kGrafikDakika
-    int nefes[kGrafikDakika], nabiz[kGrafikDakika], spo2[kGrafikDakika];
-    for (int i = 0; i < n; ++i) {
-      const DakikaKaydi& d = g.kayit(bas + i);
-      nefes[i] = d.nefes;
-      nabiz[i] = d.nabiz;
-      // Bileklik o dakika nabız bulamadı: ölçüm var, nabız 0 (nefeste olduğu gibi).
-      if (d.nabizYok && d.nabiz < 0) nabiz[i] = 0;
-      spo2[i] = d.spo2;
-    }
-    y.ekle("\nSON %d DAKİKA (eskiden yeniye)\n", n);
-    grafik(y, "Nefes", nefes, n);
-    grafik(y, "Nabız", nabiz, n);
-    grafik(y, "Oksijen", spo2, n);
-    y.ekle("Renk (baş harfi):\n");
-    for (int i = bas; i < g.adet(); ++i) y.ekle("%c", renkHarfi(g.kayit(i).renk));
-    y.ekle("\n");
+  if (g.adet() == 0) {
+    y.ekle("Takip süresi: 1 dakikadan az\n");
+  } else if (g.adet() == Gecmis::kKapasite) {
+    y.ekle("Takip süresi: en az %d dakika\n", g.adet());  // daha eskisi silinmiş olabilir
+  } else {
+    y.ekle("Takip süresi: %d dakika\n", g.adet());
   }
-  y.ekle("\nKayıt: %d dk\n", g.adet());
+  if (g.adet() > 0) {
+    degisimYaz(y, g, simdiMs);
+    renkDegisimiYaz(y, g, simdiMs);
+  }
   return y.sonuc();
 }

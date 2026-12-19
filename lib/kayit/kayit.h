@@ -18,7 +18,7 @@
 //     4     yaş grubu
 //     5     sıranın bilgileri (akis.h), değerlerin toplamı: 1 son ziyarette nefes yoktu,
 //           2 nefes vardı, 4 nabız vardı
-//     6     olay öyküsü (öykü değerlerinin toplamı, bkz. akis.h)
+//     6     olay (düşme, yanık...; değerlerin toplamı, bkz. akis.h)
 //     7     ziyaret rengi
 //     8-11  son ziyaretin bittiği an (ms)
 //     12    parça sayısı
@@ -39,12 +39,14 @@
 //
 // QR metinleri: telefon kamerası uygulama olmadan okur ve düz yazı olarak gösterir
 // (UTF-8). İki tür:
-//   - Olay özeti: kitteki kazazedeler ATT'nin gideceği sırayla, renk renk: kırmızı,
-//     belirsiz, sarı, yeşil, mor; aynı renkte bileklik numarası. START'ta önce kırmızılar
-//     taşınır; belirsizin kırmızıdan sonra gelmesi proje kararı (sıradaki kazazede ile aynı).
-//   - Kazazede: son değerler, öykü, sensör sorunları ve son 30 dakikanın
-//     yazıyla çizilmiş grafiği (▁▂▃▄▅▆▇█). Grafik, telefonda uygulama olmadan görülebilsin
-//     diye yazıyla.
+//   - Olay özeti: en üstte morlar ayrı yazılır: kaç dakikadır yaşam belirtisi yok. START'ta
+//     çok yaralı varken sıra önce kırmızılarındır, ekip yeterliyse kalbi durana hemen
+//     bakılır; buna ATT karar verir. Altında gitme sırası, renk renk: kırmızı, belirsiz,
+//     sarı, yeşil. Kırmızılarda önce şu an nefesi ya da nabzı olmayan, sonra nefesi bir kez
+//     durmuş olan gelir; gerisi bileklik numarasıyla. Belirsizin kırmızıdan sonra gelmesi
+//     proje kararı (sıradaki kazazede ile aynı).
+//   - Kazazede: QR oluştuğu andaki son değerler, olay (düşme, yanık...), sensör sorunları,
+//     takip süresi ve değişim: 30, 20, 10, 5 dakika önceki ve son dakikanın ortalamaları.
 // Metin en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında
 // daha uzun metnin kareleri 1 piksele düşer, telefon okuyamaz. Testler denetler.
 // QR resmini kol ünitesi çizer (10. adım).
@@ -140,7 +142,7 @@ constexpr int kOzetEnFazla = 32;
 int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiMs, char* yazi,
               int boyut);
 
-// Bir kazazedenin QR metni. Grafikte son kGrafikDakika dakika gösterilir.
+// Bir kazazedenin QR metni. Değişim son kGrafikDakika dakikanın; merkezdeki grafik de öyle.
 constexpr int kGrafikDakika = 30;
 int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, char* yazi,
                   int boyut);

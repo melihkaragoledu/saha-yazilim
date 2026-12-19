@@ -31,7 +31,7 @@
 //     Solunum     solunum sensörü → çanta, saniyede bir ve her nefeste: takılı, nefes
 //     Dugme       bileklik → çanta: personel bilekliğin düğmesine bastı, ziyaret başlar
 //     Giris       kol → çanta: cevaplanan ekran, giriş, yaş grubu (yalnız Tur girişinde okunur)
-//     Oyku        kol → çanta: öykü, var mı
+//     Oyku        kol → çanta: olay (düşme, yanık...), var mı
 //     Bakilmamis  kol → çanta: bakılmamış kazazede var mı (kazazede 255)
 //     QrIste      kol → çanta: QR metni iste (kazazede 255 = olay özeti)
 //     Ekran       çanta → kol, saniyede bir: sıradaki kazazede, açık ziyaret ve kullanımdaki

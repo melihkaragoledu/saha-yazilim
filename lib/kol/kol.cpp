@@ -459,7 +459,7 @@ void KolUnitesi::menuSayfasi() {
   satirYaz(g_.baslik, "Menü");
   if (e_.ziyaretKazazede >= 0) {
     std::snprintf(g_.satir1, kSatirBoyu, "Kaz. No: H-%02d", e_.ziyaretKazazede + 1);
-    dugmeEkle(Is::Oyku, "Öykü");
+    dugmeEkle(Is::Oyku, "Olay");
   }
   if (ziyaretSuruyor()) {
     dugmeEkle(Is::Bitir, "Ziyareti bitir");

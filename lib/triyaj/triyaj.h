@@ -9,7 +9,7 @@
 // yeniden çalıştırılır; o an bilinenlerle karar verir.
 //
 // Renk üç değerden çıkar: solunum, nabız ve oksijen (SpO2). Kazazedenin
-// yarası ya da olayın öyküsü rengi değiştirmez. Her değer normal, anormal ya da kritik
+// yarası ya da başına gelen olay rengi değiştirmez. Her değer normal, anormal ya da kritik
 // sayılır:
 //   - Yaşam belirtisi yok (nefes yok ve nabız yok): mor. Oksijene bakılmaz: nabız yokken
 //     ölçülemez.

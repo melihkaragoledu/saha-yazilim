@@ -191,6 +191,12 @@ void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs) {
       kazazedeKarari(k, simdiMs).renk == Renk::Mor) {
     k.ziyaretRengi = Renk::Mor;
   }
+  // Personel kırmızı görmüştü, sonra düzeldi: yeniden kırmızı olursa personel yine çağrılsın.
+  // Sarı yazılır: sarıda kalırsa çağrılmaz, personel daha kötüsünü görmüştü.
+  const Renk renk = kazazedeKarari(k, simdiMs).renk;
+  if (k.olculdu && k.ziyaretRengi == Renk::Kirmizi && (renk == Renk::Sari || renk == Renk::Yesil)) {
+    k.ziyaretRengi = Renk::Sari;
+  }
   dakikaIsle(k, simdiMs);
 }
 
@@ -211,6 +217,9 @@ void Ziyaret::tur(Yas y, uint32_t simdiMs) {
   if (ekran_ != Ekran::Tur) return;
   yas_ = y;
   turSecildi_ = true;
+  // Hemen kayda: ziyaret sürerken merkezin ekranı da doğru yaşın sınırlarını kullansın.
+  k_.bulgular.yas = y;
+  k_.turSecildi = true;
   yasSoruluyor_ = false;
   ilerle(simdiMs);
 }

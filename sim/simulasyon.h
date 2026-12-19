@@ -12,7 +12,7 @@
 //   3. Sanal personel çalışır: kol ünitesinin gösterdiği sıradaki kazazedeye yürür,
 //      bilekliğin düğmesine basıp ziyareti başlatır. Kol ünitesinin ekranına göre yaş
 //      grubunu seçer, sensörleri takar; yeni
-//      kazazedenin öyküsünü işaretler. Yerinden çıkmış sensörü görürse yerine takar.
+//      kazazedenin olayını işaretler. Yerinden çıkmış sensörü görürse yerine takar.
 //   4. Renk değişimleri günlüğe yazılır.
 // ATT gelince simülasyon biter; kayıt ve QR metinleri o anki kitten alınır.
 //

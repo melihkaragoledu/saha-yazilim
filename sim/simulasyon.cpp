@@ -161,7 +161,7 @@ int Simulasyon::qrMetni(int kazazede, char* yazi, int boyut) {
   return n;
 }
 
-// Personel kazazedenin bilekliğinin düğmesine basar. Yeni kazazedenin öyküsünü kol
+// Personel kazazedenin bilekliğinin düğmesine basar. Yeni kazazedenin olayını kol
 // ünitesinden işaretler.
 void Simulasyon::ziyaretBaslat(uint32_t t, bool yeni) {
   uint8_t m[kMesajEnFazlaBayt];
@@ -175,13 +175,13 @@ void Simulasyon::ziyaretBaslat(uint32_t t, bool yeni) {
   if (is_ == Is::Ziyarette && sonEkran_ == Ekran::Bitti) ziyaretiBitir(t, OlayTuru::ZiyaretBitti);
 }
 
-// Menü → Öykü: sahnedeki öyküler sırayla işaretlenir. Uyarı varsa önce ona bakılır.
+// Menü → Olay: sahnedeki olaylar sırayla işaretlenir. Uyarı varsa önce ona bakılır.
 void Simulasyon::oykuIsaretle(uint32_t t) {
   const uint8_t oyku = sahne_[hedefSahne_].oyku;
   if (oyku == 0) return;
   uyariyaBak(t);
   bas("Menü", t);
-  bas("Öykü", t);
+  bas("Olay", t);
   for (int i = 0; i < kOykuSayisi; ++i) {
     if ((oyku / kOykuDegeri[i]) % 2 == 1) bas("İşaretle", t);
     bas("Sonraki", t);

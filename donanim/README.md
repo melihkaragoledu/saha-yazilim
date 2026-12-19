@@ -118,11 +118,13 @@ Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
   ("Takip") personel gerekmiyorsa "Sensörler izliyor", gerekiyorsa turuncu yazıyla sebebi
   ("Nefesi durdu"); altında son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
   turuncu yazar (ör. "Bileklik yerinde değil"). Sağ üstte "Yeni olay" düğmesi.
-- **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), öykü
+- **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), olay
   ve sensörlerin durumu. Nabız, nefes ve oksijen birer satır: solda değer ve durumu (normal,
   yüksek, düşük, kritik; `lib/triyaj`'daki kuralla), sağda son 30 dakikanın grafiği (dakika
-  kayıtlarından). Grafikte gölgeli bant yaş grubunun normal aralığı, kesik kırmızı çizgiler
-  kritik sınırlardır; ölçek değerlere göre genişler, değer olmayan dakikada çizgi kopar.
+  kayıtlarından). Grafiğin zemini yaş grubunun sınırlarıyla boyalı: yeşil normal, sarı
+  normal değil, kırmızı kritik. Her nokta bir dakikanın ortalaması, büyük nokta son değer;
+  değer olmayan dakikada çizgi kopar, ölçek değerlere göre genişler. Grafiklerin altındaki
+  şerit her dakikanın triyaj rengidir.
   Altta yaş grubu, son bakış, nefesin durup durmadığı ve QR düğmesi.
 - **QR:** Kazazedenin sayfasındaki "ATT için QR" ya da tablodaki "Olay özeti" düğmesiyle
   açılır. QR'ın metni personel bilekliğindekiyle aynı (`lib/kayit`); dakikada bir yenilenir.
