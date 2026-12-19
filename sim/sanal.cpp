@@ -44,7 +44,7 @@ Fizyoloji SanalKazazede::durum(uint32_t t) const {
       continue;
     }
     const int32_t gecen = farkMs(t, d.basMs);
-    if (gecen > 0) {  // değişim sürüyor: sayılar kayar, göz tepkisi henüz değişmez
+    if (gecen > 0) {  // değişim sürüyor: sayılar kayar
       const int32_t sure = farkMs(d.bitisMs, d.basMs);
       f.nefes = ara(f.nefes, d.hedef.nefes, gecen, sure);
       f.nabiz = ara(f.nabiz, d.hedef.nabiz, gecen, sure);

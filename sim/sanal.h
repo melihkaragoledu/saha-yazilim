@@ -5,8 +5,6 @@
 // yani simülatör, donanım gelince sürücülerin yapacağı işi taklit eder:
 //   - Bileklik saniyede bir okuma gönderir: temas, kıpırdama, kalite, nabız, oksijen.
 //   - Solunum sensörü saniyede bir durum okuması ve her nefeste bir okuma gönderir.
-// Göz modülü sürekli göndermez: çanta isteyince kazazedenin o anki göz tepkisini gönderir
-// (simulasyon.cpp).
 
 #pragma once
 
@@ -35,11 +33,9 @@ struct Fizyoloji {
   int nefes = 16;            // dakikadaki nefes; 0 = nefes yok
   int nabiz = 85;            // dakikadaki nabız; 0 = nabız yok
   int spo2 = 98;             // oksijen yüzdesi
-  GozTepkisi goz = GozTepkisi::Normal;  // göz modülünün ölçeceği göz tepkisi
 };
 
-// Durum basMs ile bitisMs arasında hedefe doğru değişir: sayılar doğrusal kayar, göz
-// tepkisi bitisMs'de değişir. basMs == bitisMs ani değişimdir (ör. nefesin durması).
+// Durum basMs ile bitisMs arasında hedefe doğru değişir: sayılar doğrusal kayar. basMs == bitisMs ani değişimdir (ör. nefesin durması).
 struct Degisim {
   uint32_t basMs = 0;
   uint32_t bitisMs = 0;
@@ -72,8 +68,6 @@ struct SanalKazazede {
   int degisimSayisi = 0;
   ArizaOlayi ariza[kEnFazlaAriza];
   int arizaSayisi = 0;
-  // Gözü kapalı (baygın): göz modülü kendiliğinden ölçemez, personel kapağı elle açar.
-  bool gozKapali = false;
   uint8_t oyku = 0;              // personelin ilk ziyarette işaretlediği öykü (değerlerin toplamı)
 
   // t anındaki gerçek durum.

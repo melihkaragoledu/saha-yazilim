@@ -65,16 +65,16 @@ const char* kOrnekOzet =
     "TRİYAJ-360 · Kit 007\n"
     "6 kazazede, öncelik sırasıyla\n"
     "\n🔴 KIRMIZI (2)\n"
-    "H02\nNefes 32, nabız 124, oksijen %91, göz normal\n"
-    "H04\nNefes yok, nabız ?, oksijen ?, göz ?\n"
+    "H02\nNefes 32, nabız 124, oksijen %91\n"
+    "H04\nNefes yok, nabız ?, oksijen ?\n"
     "\n⚪ BELİRSİZ (1)\n"
-    "H06\nNefes ?, nabız ?, oksijen ?, göz ?\n"
+    "H06\nNefes ?, nabız ?, oksijen ?\n"
     "\n🟡 SARI (1)\n"
-    "H05 çocuk\nNefes 30, nabız 150, oksijen %95, göz gecikmeli\n"
+    "H05 çocuk\nNefes 30, nabız 150, oksijen %95\n"
     "\n🟢 YEŞİL (1)\n"
-    "H01\nNefes 16, nabız 88, oksijen %98, göz normal\n"
+    "H01\nNefes 16, nabız 88, oksijen %98\n"
     "\n🟣 MOR (1)\n"
-    "H03\nNefes yok, nabız yok, oksijen ?, göz tepkisiz\n";
+    "H03\nNefes yok, nabız yok, oksijen ?\n";
 const char* kOrnekKazazede =
     "TRİYAJ-360 · 007-H01\n"
     "🔴 KIRMIZI · kritik: nefes hızı\n"
@@ -82,7 +82,6 @@ const char* kOrnekKazazede =
     "Nefes: 32/dk\n"
     "Nabız: 124/dk\n"
     "Oksijen: %91\n"
-    "Göz tepkisi: normal\n"
     "Yaş grubu: yetişkin\n"
     "Öykü: enkaz altında kalma\n"
     "Son bakış: 4 dk önce\n"
@@ -420,16 +419,12 @@ void sayfalar() {
   bas("Yetişkin");
   e.ekran = Ekran::SensorTak;
   ekranGonder(e);
-  ekranCiz("Ziyaret: sensörleri tak", "Bileklikten ve kanülden okuma gelince ekran kendiliğinden geçer.");
-  e.ekran = Ekran::GozOlc;
-  ekranGonder(e);
-  ekranCiz("Ziyaret: göz tepkisi", "Sensörler okumaya başladı, ekran kendiliğinden geçti. Göz "
-                                "modülü kendiliğinden ölçer; göz kapalıysa personel kapağı elle "
-                                "açar. Sonuç gelince ekran geçer.");
+  ekranCiz("Ziyaret: sensörleri tak", "Bileklikten ve kanülden (ya da maskeden) okuma gelince ekran "
+                                      "kendiliğinden geçer.");
   e.ekran = Ekran::Olcuyor;
   ekranGonder(e);
-  ekranCiz("Ziyaret: ölçülüyor", "Göz ölçüldü ama renk için bir sensör değeri eksik (ör. nefes "
-                                 "hızı 30 saniyede gelir). Personelin yapacağı iş kalmadı.");
+  ekranCiz("Ziyaret: ölçülüyor", "Renk için bir sensör değeri eksik (ör. nefes hızı 30 saniyede "
+                                 "gelir). Tekrar ziyarette de bu ekran en az 10 saniye kalır.");
   e.karar.renk = Renk::Sari;
 
   // Menü ve öykü, ziyaret sürerken.
@@ -463,8 +458,7 @@ void sayfalar() {
   e.siraKazazede = 9;
   e.siraRenk = Renk::Mor;
   ekranGonder(e);
-  ekranCiz("Git: mor", "Son ziyarette göz tepkisi yok ölçülmüştü; şimdi nefes ve nabız da yok: "
-                       "renk mor oldu.");
+  ekranCiz("Git: mor", "Nefesi de nabzı da durdu: renk mor oldu.");
   e.sebep = Sebep::NefesDondu;
   e.siraKazazede = 3;
   e.siraRenk = Renk::Kirmizi;
@@ -490,19 +484,13 @@ void sayfalar() {
   e.siraRenk = Renk::Yesil;
   ekranGonder(e);
   ekranCiz("Git: sensör", "Bir sensör yerinden çıktı ya da okumuyor.");
-  e.sebep = Sebep::Goz;
-  e.siraKazazede = 5;
-  ekranGonder(e);
-  ekranCiz("Git: göz ölçülemedi", "Göz modülü 1 dakika boyunca ölçemedi (göz kapalı ya da gözlük "
-                                  "kaymış).");
 
   // Gidilecek kazazede yok.
   e.siraVar = false;
   e.ziyaretKazazede = 1;
   e.karar.renk = Renk::Sari;
-  e.kalanSn = 240;
   ekranGonder(e);
-  ekranCiz("Bekle", "Son ziyaretin sonucu ve sıradaki göz ölçümüne kalan süre.");
+  ekranCiz("Bekle", "Son ziyaretin sonucu. Sensörler izliyor; biri kötüleşirse ekran değişir.");
   bas("Bakılmamış var");
   ekranCiz("Bekle: bakılmamış var", "Personel bileklik takılmamış kazazede gördü; çanta bunu "
                                     "kayda yazar. Düğmeye yeniden basılınca kalkar.");

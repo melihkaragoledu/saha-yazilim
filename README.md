@@ -1,6 +1,6 @@
 # TRİYAJ-360 — Saha yazılımı
 
-C++17 ile yazılmış, donanımdan bağımsız bir kütüphane, onu bilgisayarda çalıştıran bir simülatör ve cihazların (bileklikler, göz modülü, merkez) yazılımı.
+C++17 ile yazılmış, donanımdan bağımsız bir kütüphane, onu bilgisayarda çalıştıran bir simülatör ve cihazların (bileklikler, merkez) yazılımı.
 
 Kütüphane (`lib/`) sensörü kendisi okumaz, ekrana çizmez, ağ kullanmaz. Yalnız karar verir ve ne gösterileceğini söyler. Bu yüzden aynı kod bilgisayarda, ESP32 kartlarında ve Raspberry Pi'de derlenir. Cihazların kodu (`donanim/`) kütüphaneyi parçalara bağlar.
 
@@ -10,10 +10,10 @@ Kütüphane (`lib/`) sensörü kendisi okumaz, ekrana çizmez, ağ kullanmaz. Ya
 | --- | --- |
 | Kazazede bilekliği | Nabzı, oksijeni ve nefesi ölçer; merkezin verdiği rengi gösterir. |
 | Personel bilekliği | Personele sıradaki kazazedeyi ve ziyaretin sorularını gösterir, titreşir, QR gösterir. |
-| Göz modülü | Gözlüğe takılı kamera, her kazazedede bir tane; göz bebeğinin ışığa tepkisini zamanı gelince kendiliğinden ölçer. |
+| Burun kanülü ya da maske | Nefesi ölçer, bilekliğe takılır. Burnu yaralı kazazedeye kanül yerine maske takılır. |
 | Merkez (Raspberry Pi) | Wi-Fi ağını kurar; rengi hesaplar, sırayı tutar, kaydı yazar; tabloyu, grafikleri, QR'ı ve eski olayları gösterir. |
 
-Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkisi. Bir değer kritikse kırmızı, üçü de normalse yeşil, üçünde de yaşam belirtisi yoksa mor, diğer durumlarda sarı; bir değer eksikse ve kritik değer yoksa belirsiz. Çocukta ve bebekte düzensiz nefes de kritiktir. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
+Renk üç değerden çıkar: solunum, nabız ve oksijen. Bir değer kritikse kırmızı, üçü de normalse yeşil, nefes de nabız da yoksa mor, diğer durumlarda sarı; bir değer eksikse ve kritik değer yoksa belirsiz. Çocukta ve bebekte düzensiz nefes de kritiktir. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
 
 ## Klasörler
 
@@ -21,13 +21,13 @@ Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkis
 | --- | --- |
 | `lib/triyaj/` | Karar motoru: ölçülen değerlere bakıp rengi verir. |
 | `lib/akis/` | Ziyaret akışı ve dakika kaydı (`akis`), sıradaki kazazedenin seçimi (`sira`). |
-| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bileklik, nefes sensörü; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`), nefes termistörü (`ntc`), göz bebeği (`gozbebegi`). |
+| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bileklik, nefes sensörü; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`), nefes termistörü (`ntc`). |
 | `lib/kayit/` | Kalıcı kayıt (bütün kiti tek dosyaya yazma ve geri okuma) ve QR metinleri. |
 | `lib/haber/` | Cihazlar arası mesajlar (`mesaj`) ve merkezin mesajları işlemesi (`canta`). |
 | `lib/kol/` | Personel bilekliğinin ekran sayfaları, düğmeleri ve QR resmi. Ekranı kendisi çizmez. |
 | `lib/desen/` | Titreşim ve ışık desenlerinin zamanlaması. |
 | `lib/qr/` | Hazır QR kütüphanesi ([Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library), MIT lisansı). Projede bizim yazmadığımız tek kütüphane kodu. |
-| `donanim/` | Cihazların yazılımı: bileklikler ve göz modülü (ESP32, PlatformIO), merkez (Raspberry Pi, SDL2). Parçalar, bağlantılar ve kurulum `donanim/README.md` dosyasında. |
+| `donanim/` | Cihazların yazılımı: bileklikler (ESP32, PlatformIO), merkez (Raspberry Pi, SDL2). Parçalar, bağlantılar ve kurulum `donanim/README.md` dosyasında. |
 | `sim/` | Simülatör ve ekran önizlemesi. Yalnız bilgisayarda çalışır, karta yüklenmez. |
 | `ornekler/` | Programların ürettiği örnek çıktılar: QR sayfası, ekran önizlemesi, cihazların ekran resimleri. |
 
@@ -58,7 +58,7 @@ Ekran önizlemesi:
 g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp lib/haber/mesaj.cpp sim/onizleme.cpp -o onizleme.exe
 ```
 
-Cihazlar: bileklikler ve göz modülü PlatformIO ile derlenip yüklenir; merkez Raspberry Pi'nin üstünde `donanim/merkez/derle.sh` ile derlenir (`donanim/README.md`, `donanim/merkez/KURULUM.md`).
+Cihazlar: bileklikler PlatformIO ile derlenip yüklenir; merkez Raspberry Pi'nin üstünde `donanim/merkez/derle.sh` ile derlenir (`donanim/README.md`, `donanim/merkez/KURULUM.md`).
 
 ## Çalıştırma
 
@@ -76,5 +76,5 @@ Cihazlar: bileklikler ve göz modülü PlatformIO ile derlenip yüklenir; merkez
 
 ## Durum
 
-- **Hazır:** Kütüphane, simülatör ve ekran önizlemesi bilgisayarda çalışıyor. Cihazların yazılımı yazıldı: bileklikler ve göz modülü ESP32 için derlendi, merkez Linux'ta derlendi; hepsi bilgisayarda sahte parçalarla denendi. Merkezin programı Raspberry Pi 4'te ve 7" ekranında örnek verilerle çalıştırıldı.
-- **Henüz yok:** Bileklikler ve göz modülüyle gerçek deneme. Sensörlerin sınırları gerçek sinyalle ayarlanacak.
+- **Hazır:** Kütüphane, simülatör ve ekran önizlemesi bilgisayarda çalışıyor. Cihazların yazılımı yazıldı: bileklikler ESP32 için derlendi, merkez Linux'ta derlendi; hepsi bilgisayarda sahte parçalarla denendi. Merkezin programı Raspberry Pi 4'te ve 7" ekranında örnek verilerle çalıştırıldı.
+- **Henüz yok:** Bilekliklerle gerçek deneme. Parmağa takılacak oksijen ölçerinin bağlantısı; şimdilik oksijen bilekliğin sensöründen okunur. Sensörlerin sınırları gerçek sinyalle ayarlanacak.

@@ -2,34 +2,29 @@
 //
 // Kol ünitesi ekranı her adımda tek bir iş gösterir; personel tek dokunuşla
 // cevaplar. Bu dosya hangi ekranın gösterileceğine karar verir ve sonuçları
-// kazazedenin kaydına yazar. Ekran çizmez, sensör okumaz: personelin girişlerini, göz
-// modülünün sonucunu ve kazazedenin sensörlerini alır. Bu yüzden bilgisayarda test edilir.
+// kazazedenin kaydına yazar. Ekran çizmez, sensör okumaz: personelin girişlerini ve
+// kazazedenin sensörlerini alır. Bu yüzden bilgisayarda test edilir.
 //
-// Her kazazedenin kendi bilekliği ve solunum sensörü var. İkisi ilk ziyarette takılır ve
-// ATT gelene kadar sürekli ölçer. Göz modülünün gözlüğü de ilk ziyarette takılır ve takılı
-// kalır; gözü her ziyarette ve ziyaretler arasında zamanı gelince kendiliğinden ölçer
-// (sira.h, gozIstenmeli; her kazazedeye ayrı modül, 19 Aralık 2026). Göz kapalıysa personel
-// kapağı elle açar.
+// Her kazazedenin kendi bilekliği ve solunum sensörü (kanül; burnu yaralıysa maske) var.
+// İkisi ilk ziyarette takılır ve ATT gelene kadar nabzı, oksijeni ve nefesi sürekli ölçer.
+// Personel ölçüm yapmaz.
 //
 // Bir ziyaretin ekranları, sırasıyla:
 //   1. Tür: yetişkin / çocuk / bebek. Sadece ilk ziyarette sorulur. Yanlış seçildiyse
 //      personel sonraki ekranlardan birinde (ya da sonraki bir ziyarette) yeniden sordurur;
 //      seçince ziyaret kaldığı yerden sürer.
-//   2. Sensörleri tak: bileklik, solunum sensörü, gözlük. İlk ikisinden okuma gelince ekran
+//   2. Sensörleri tak: bileklik ve solunum sensörü. İkisinden de okuma gelince ekran
 //      kendiliğinden geçer; sensörler zaten okuma gönderiyorsa hiç gösterilmez.
-//   3. Göz ölçülüyor: göz modülünden sonuç gelince ekran kendiliğinden geçer.
-//   4. Ölçülüyor: renk için sensör değeri bekleniyor.
-//   5. Bitti: sonuç kazazedenin kaydına yazıldı.
+//   3. Ölçülüyor: renk için sensör değeri bekleniyor. Personel sensörlere bakar.
+//   4. Bitti: sonuç kazazedenin kaydına yazıldı.
 //
-// Göz ölçülünce renk belli ise ziyaret biter. Sensörler sürekli ölçtüğü için tekrar
-// ziyarette de yeni bir sayım beklenmez. İlk ziyarette renk kırmızı çıkarsa (ör. sensör
-// "nefes yok" dedi) ziyaret göz ölçümünü beklemeden biter (START: "etiketle ve geç").
-// Tekrar ziyarette kırmızı kazazedenin de gözü ölçülür; mor ziyarette ancak böyle
-// verilebilir.
+// Renk belli olunca ziyaret biter. İlk ziyarette renk kırmızı çıkarsa (ör. sensör "nefes
+// yok" dedi) öteki değerler beklenmez (START: "etiketle ve geç"). Tekrar ziyaret en az
+// kTekrarEnAzMs sürer: sensörlerin son 10 saniyesi personel yanındayken ölçülmüş olur,
+// personel bu sırada sensörlere bakar, gerekirse yaş grubunu düzeltir.
 //
-// Ziyaret sürerken renk yalnız sensörlerin o anki değerleriyle ve bu ziyaretteki göz
-// ölçümüyle verilir, önceki ziyaretin değerleriyle verilmez. Sensör o an emin değilse ya
-// da yerinde değilse ziyaret bekler.
+// Ziyaret sürerken renk yalnız sensörlerin o anki değerleriyle verilir, önceki ziyaretin
+// değerleriyle verilmez. Sensör o an emin değilse ya da yerinde değilse ziyaret bekler.
 //
 // Personel "atla" derse ziyaret o an biter; o ana kadar bilinenler kayda yazılır.
 
@@ -43,6 +38,9 @@
 
 // Değerler ATT gelene kadar 1 dakikalık pencerelerle kaydedilir (danışman).
 constexpr int32_t kDakikaMs = 60000;
+
+// Tekrar ziyaretin en kısa süresi (proje kararı).
+constexpr int32_t kTekrarEnAzMs = 10000;
 
 // Kazazedenin bir dakikalık kaydı.
 struct DakikaKaydi {
@@ -91,8 +89,7 @@ struct DakikaToplami {
 // Renk titremesi önlemi. Değer normal sınıra çok yakınsa sensörün küçük oynaması rengi
 // saniyeler içinde gidip getirir (simülatörde nabzı tam 100 olan kazazedede 30 dakikada 124
 // değişim). Ziyaretten sonra sensörlerle değişen renk ancak kRenkBeklemeMs boyunca farklı
-// kalırsa kabul edilir. "Nefes yok" ve "nabız yok" beklemez. Ziyarette ölçülen göz tepkisi
-// de beklemez. Süre proje kararı; danışman değiştirebilir.
+// kalırsa kabul edilir. "Nefes yok" ve "nabız yok" beklemez. Süre proje kararı; danışman değiştirebilir.
 constexpr int32_t kRenkBeklemeMs = 30000;
 
 // kazazedeGuncelle doldurur; kazazedeKarari kullanır.
@@ -106,28 +103,19 @@ struct RenkFiltresi {
 // Bir kazazedenin çanta ünitesindeki kaydı ve sensörleri.
 struct Kazazede {
   bool turSecildi = false;  // yaş grubu (bulgular.yas) seçildi mi?
-  // Bilinen son bulgular: göz tepkisi son ziyaretten, nabız ve solunum sensörlerden.
+  // Sensörlerden bilinen son bulgular.
   Bulgular bulgular;
   bool nefesYokGoruldu = false;  // bir kez "nefes yok" görüldü: kırmızı kalır
   bool olculdu = false;          // en az bir ziyaret bitti
   uint32_t sonZiyaretMs = 0;     // son ziyaretin bittiği zaman
-  // Merkez yeniden açıldı, kapalı kalınan süre bilinmiyor: göz zamanı hemen gelir (sira.h).
-  // Ziyaret bitince kalkar. Kayda yazılmaz; her yüklemede yeniden konur.
-  bool gozHemen = false;
-  // Göz modülü (her kazazedede bir tane, kendiliğinden ölçer). Göz zamanı gozMs'den sayılır:
-  // son ölçüm ya da son ziyaretin sonu. Kayda yazılmazlar.
-  uint32_t gozMs = 0;
-  // Kayıttakinden farklı çıkan son ölçüm: ikinci ölçüm de aynı çıkarsa kayda geçer.
-  GozTepkisi gozAday = GozTepkisi::Bilinmiyor;
-  bool gozHaberVar = false;    // modülden en az bir cevap geldi
-  uint32_t gozHaberMs = 0;     // son cevabın geldiği an ("ölçemedim" de cevaptır)
   // Son ziyaret bittiğindeki renk: sıra, kötüleşmeyi buna göre anlar.
   Renk ziyaretRengi = Renk::Belirsiz;
   // Son ziyaret biterken nefes yoktu: nefes geri gelirse sıra hemen gönderir (sira.h).
-  // Kayda yazılmaz: merkez yeniden açılınca herkesin göz zamanı zaten hemen gelir.
   bool ziyaretteNefesYok = false;
   // Son ziyaret biterken ya da ondan sonra nefes (nabız) görüldü. Sonra yok olursa "durdu"
-  // demektir: sıra hemen gönderir (sira.h). Hiç nefes almayan için "durdu" denmez.
+  // demektir: sıra hemen gönderir (sira.h). Hiç nefes almayan için "durdu" denmez; nefesi de
+  // nabzı da hiç görülmeyen kazazede kendiliğinden mor olunca da personel çağrılmaz, çünkü
+  // personel onu öyle gördü. Bu üç bilgi kayda yazılır.
   bool nefesVardi = false;
   bool nabizVardi = false;
   Bileklik bileklik;             // nabız ve oksijen
@@ -172,11 +160,6 @@ inline void oykuYaz(Kazazede& k, Oyku o, bool var) {
 //   - Renk titremesi önlemini işletir (RenkFiltresi).
 void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs);
 
-// Göz modülünün ziyaret dışında, kendiliğinden ölçtüğü sonuç. Bilinmiyor (göz kapalı, gözlük
-// kaymış) eski sonucu değiştirmez. Kayıttakinden farklı bir sonuç ancak arka arkaya iki kez
-// ölçülünce kayda geçer: tek yanlış ölçüm rengi değiştirmesin, mor vermesin (proje kararı).
-void gozSonucuYaz(Kazazede& k, GozTepkisi g, uint32_t simdiMs);
-
 // Kazazedenin şu anki bulguları: kayıttakiler, sensörlerin bilinen değerleriyle.
 Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs);
 
@@ -187,8 +170,7 @@ Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs);
 
 enum class Ekran {
   Tur,        // yetişkin / çocuk / bebek
-  SensorTak,  // bilekliği, solunum sensörünü ve gözlüğü (göz modülünü) tak
-  GozOlc,     // göz tepkisini göz modülüyle ölç
+  SensorTak,  // bilekliği ve solunum sensörünü (kanül ya da maske) tak
   Olcuyor,    // sensör değeri bekleniyor
   Bitti
 };
@@ -204,10 +186,6 @@ class Ziyaret {
   // Her ekranda: yaş grubu yeniden sorulur (Tur ekranı). Seçilmeden ziyaret biterse eski
   // seçim kalır.
   void yasSor();
-
-  // Göz modülünün sonucu. Ziyaret sürerken her ekranda alınır: gözlük sensörlerden önce de
-  // takılabilir. Bilinmiyor (modül ölçemedi) yok sayılır.
-  void goz(GozTepkisi g, uint32_t simdiMs);
 
   // Sensörlerden gelen yeni okumalar için düzenli çağrılır (ör. saniyede bir).
   void guncelle(uint32_t simdiMs);
@@ -228,6 +206,7 @@ class Ziyaret {
   bool ilk_;
   bool turSecildi_;
   bool yasSoruluyor_ = false;  // yaş grubu yeniden soruluyor
-  Bulgular yeni_;  // bu ziyarette girilenler: yaş grubu ve göz tepkisi
+  uint32_t basMs_;  // ziyaretin başladığı an
+  Yas yas_;         // bu ziyarette seçilen (ya da kayıttaki) yaş grubu
   Ekran ekran_ = Ekran::Tur;
 };

@@ -52,12 +52,11 @@ int mesajBoyu(MesajTuru tur) {
     case MesajTuru::Giris: return kMesajBaslikBayt + 3;
     case MesajTuru::Oyku: return kMesajBaslikBayt + 2;
     case MesajTuru::Bakilmamis: return kMesajBaslikBayt + 1;
-    case MesajTuru::Ekran: return kMesajBaslikBayt + 12;
+    case MesajTuru::Ekran: return kMesajBaslikBayt + 10;
     case MesajTuru::QrParca: return -1;
     case MesajTuru::Degerler: return kMesajBaslikBayt + 8;
-    case MesajTuru::Goz: return kMesajBaslikBayt + 1;
     case MesajTuru::Durum: return kMesajBaslikBayt + 9;
-    default: return kMesajBaslikBayt;  // Dugme, QrIste, YanipSon, TestIste, GozIste: yalnız başlık
+    default: return kMesajBaslikBayt;  // Dugme, QrIste, YanipSon, TestIste: yalnız başlık
   }
 }
 
@@ -123,8 +122,7 @@ int ekranMesaji(int kitNo, const EkranBilgisi& e, uint8_t m[]) {
   m[9] = static_cast<uint8_t>(e.ekran);
   m[10] = static_cast<uint8_t>(e.karar.renk);
   m[11] = static_cast<uint8_t>(e.karar.adim);
-  ikiBaytYaz(m, 12, e.kalanSn);
-  ikiBaytYaz(m, 14, e.kullanilan);
+  ikiBaytYaz(m, 12, e.kullanilan);
   return mesajBoyu(MesajTuru::Ekran);
 }
 
@@ -158,17 +156,6 @@ int durumMesaji(int kitNo, int kazazede, const Degerler& d, bool ziyarette, uint
   return mesajBoyu(MesajTuru::Durum);
 }
 
-int gozIsteMesaji(int kitNo, int kazazede, uint8_t m[]) {
-  baslikYaz(MesajTuru::GozIste, kitNo, kazazede, m);
-  return mesajBoyu(MesajTuru::GozIste);
-}
-
-int gozMesaji(int kitNo, int kazazede, GozTepkisi g, uint8_t m[]) {
-  baslikYaz(MesajTuru::Goz, kitNo, kazazede, m);
-  m[4] = static_cast<uint8_t>(g);
-  return mesajBoyu(MesajTuru::Goz);
-}
-
 int qrParcaSayisi(int uzunluk) {
   if (uzunluk <= 0) return 0;
   return (uzunluk + kQrParcaYazi - 1) / kQrParcaYazi;  // yukarı yuvarlanır: 201 bayt 2 parça
@@ -197,7 +184,7 @@ int qrParcaMesaji(int kitNo, int kazazede, int metinNo, const char yazi[], int u
 bool baslikOku(const uint8_t m[], int uzunluk, MesajTuru& tur, int& kitNo, int& kazazede) {
   if (uzunluk < kMesajBaslikBayt) return false;
   if (m[0] < static_cast<int>(MesajTuru::Bileklik)) return false;
-  if (m[0] > static_cast<int>(MesajTuru::GozIste)) return false;
+  if (m[0] > static_cast<int>(MesajTuru::Durum)) return false;
   const MesajTuru t = static_cast<MesajTuru>(m[0]);
   if (t == MesajTuru::QrParca) {
     // En az bir bayt yazı, en çok bir parça.
@@ -256,7 +243,7 @@ bool bakilmamisOku(const uint8_t m[], bool& var) {
 
 bool ekranOku(const uint8_t m[], EkranBilgisi& e) {
   if (m[4] > 1) return false;
-  if (m[6] > static_cast<int>(Sebep::Goz)) return false;
+  if (m[6] > static_cast<int>(Sebep::Sensor)) return false;
   if (m[7] > static_cast<int>(Renk::Belirsiz)) return false;
   if (m[9] > static_cast<int>(Ekran::Bitti)) return false;
   if (m[10] > static_cast<int>(Renk::Belirsiz)) return false;
@@ -269,8 +256,7 @@ bool ekranOku(const uint8_t m[], EkranBilgisi& e) {
   e.ekran = static_cast<Ekran>(m[9]);
   e.karar.renk = static_cast<Renk>(m[10]);
   e.karar.adim = static_cast<Adim>(m[11]);
-  e.kalanSn = ikiBaytOku(m, 12);
-  e.kullanilan = ikiBaytOku(m, 14);
+  e.kullanilan = ikiBaytOku(m, 12);
   return true;
 }
 
@@ -293,12 +279,6 @@ bool durumOku(const uint8_t m[], Degerler& d, bool& ziyarette) {
   if (m[12] > 1) return false;
   if (!degerOku(m, d)) return false;
   ziyarette = m[12] == 1;
-  return true;
-}
-
-bool gozOku(const uint8_t m[], GozTepkisi& g) {
-  if (m[4] > static_cast<int>(GozTepkisi::Yok)) return false;
-  g = static_cast<GozTepkisi>(m[4]);
   return true;
 }
 

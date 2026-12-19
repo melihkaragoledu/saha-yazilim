@@ -9,11 +9,9 @@
 //   1. Sahnedeki kazazedelerin sensörleri okuma mesajı gönderir (sanal.h).
 //   2. Çanta ünitesi kitteki her kazazedeyi ve sürmekte olan ziyareti günceller, kol
 //      ünitesine ekran bilgisini gönderir.
-//      Göz ölçme zamanı gelen kazazedenin göz modülüne "ölç" der; modül 3 saniye sonra
-//      sonucu gönderir. Gözü kapalıysa ölçemez (gozKapali).
 //   3. Sanal personel çalışır: kol ünitesinin gösterdiği sıradaki kazazedeye yürür,
 //      bilekliğin düğmesine basıp ziyareti başlatır. Kol ünitesinin ekranına göre yaş
-//      grubunu seçer, sensörleri ve gözlüğü takar; göz kapalıysa kapağını elle açar; yeni
+//      grubunu seçer, sensörleri takar; yeni
 //      kazazedenin öyküsünü işaretler. Yerinden çıkmış sensörü görürse yerine takar.
 //   4. Renk değişimleri günlüğe yazılır.
 // ATT gelince simülasyon biter; kayıt ve QR metinleri o anki kitten alınır.
@@ -39,8 +37,6 @@ struct SimAyarlari {
   uint32_t attMs = 30 * 60000u;          // ATT'nin geldiği an
   int32_t yurumeMs = 15000;              // iki kazazede arası yürüme
   int32_t cevapMs = 4000;                // bir düğmeye basma, yaş grubunu seçme
-  int32_t gozOlcmeMs = 10000;            // kapalı göz kapağını elle açıp ölçtürme
-  int32_t modulMs = 3000;                // göz modülünün bir ölçümü
   int32_t sensorTakmaMs = 20000;         // bileklik ve solunum sensörünü takma
   int32_t duzeltmeMs = 10000;            // çıkan sensörü yerine takma
   int32_t enUzunBeklemeMs = 2 * 60000;   // "ölçülüyor" ekranında en çok bu kadar beklenir
@@ -64,7 +60,7 @@ struct Olay {
   OlayTuru tur = OlayTuru::AttGeldi;
   int bileklik = -1;            // 0 = H01
   int sahne = -1;               // senaryodaki kazazede
-  Sebep sebep = Sebep::Goz;     // YolaCikti
+  Sebep sebep = Sebep::Sensor;  // YolaCikti
   Renk renk = Renk::Belirsiz;   // ZiyaretBitti, Atlandi, RenkDegisti: yeni renk
   Renk onceki = Renk::Belirsiz; // RenkDegisti
 };
@@ -101,14 +97,13 @@ class Simulasyon {
  private:
   enum class Is { Bos, Yolda, Duzeltiyor, Ziyarette };
 
-  void gozModulleri(uint32_t t);
   void personel(uint32_t t);
   void ziyaretBaslat(uint32_t t, bool yeni);
   void ziyaretiBitir(uint32_t t, OlayTuru tur);
   bool uyariyaBak(uint32_t t);
   void oykuIsaretle(uint32_t t);
   bool bakilmamisVar() const;
-  void olay(OlayTuru tur, uint32_t t, int bileklik, int sahne, Sebep sebep = Sebep::Goz,
+  void olay(OlayTuru tur, uint32_t t, int bileklik, int sahne, Sebep sebep = Sebep::Sensor,
             Renk renk = Renk::Belirsiz, Renk onceki = Renk::Belirsiz);
 
   // Çanta ile kol ünitesi arasındaki telsiz: mesajlar hemen ve kaybolmadan gider.
@@ -119,8 +114,6 @@ class Simulasyon {
   SimAyarlari ayar_;
   SanalKazazede sahne_[kSahneEnFazla];
   SanalSensorler sensor_[kSahneEnFazla];
-  bool gozOlcuyor_[kSahneEnFazla] = {};       // göz modülü ölçüyor
-  uint32_t gozBitisMs_[kSahneEnFazla] = {};   // ölçümün biteceği an
   int bileklik_[kSahneEnFazla];  // sahnedeki kazazedenin bilekliği
   int adet_;
   Canta canta_;

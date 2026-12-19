@@ -17,7 +17,7 @@
 //     kararı, bileklik yeniden geçerli bir nabız okuyana kadar kalır: gerçek bir
 //     "nabız yok"u kaçırmak, yanlış bir uyarıdan daha zararlıdır.
 //
-// Oksijen (SpO2) rengi etkilemez, kayda girer. Sadece nabız bulunan okumalardan alınır.
+// Oksijen (SpO2) yalnız nabız bulunan okumalardan alınır: nabız yoksa oksijen de bilinmez.
 // Süreler ve sınırlar BileklikAyarlari'nda; donanım gelince denenip ayarlanacak.
 
 #pragma once

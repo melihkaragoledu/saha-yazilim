@@ -4,12 +4,11 @@
 
 namespace {
 
-Fizyoloji fizyoloji(int nefes, int nabiz, int spo2, GozTepkisi goz = GozTepkisi::Normal) {
+Fizyoloji fizyoloji(int nefes, int nabiz, int spo2) {
   Fizyoloji f;
   f.nefes = nefes;
   f.nabiz = nabiz;
   f.spo2 = spo2;
-  f.goz = goz;
   return f;
 }
 
@@ -38,17 +37,14 @@ Senaryo deprem() {
   v.push_back(kazazede("başı kanıyor", Yas::Yetiskin, fizyoloji(18, 112, 97)));
   v.back().oyku = oyku(Oyku::Dusme) + oyku(Oyku::KafaCarpmasi);
 
-  // Kırmızı: nefes yok. Baygın, gözü kapalı: göz modülü kendiliğinden ölçemez.
-  v.push_back(kazazede("nefes almıyor", Yas::Yetiskin, fizyoloji(0, 38, 75, GozTepkisi::Zayif)));
-  v.back().gozKapali = true;
+  // Kırmızı: nefes yok.
+  v.push_back(kazazede("nefes almıyor", Yas::Yetiskin, fizyoloji(0, 38, 75)));
   v.back().oyku = oyku(Oyku::Enkaz);
 
-  // İç kanama: 6. dakikadan 20. dakikaya nefes ve nabız yükselir, oksijen düşer;
-  // 22. dakikada göz tepkisi zayıflar.
+  // İç kanama: 6. dakikadan 20. dakikaya nefes ve nabız yükselir, oksijen düşer.
   {
     SanalKazazede k = kazazede("iç kanama", Yas::Yetiskin, fizyoloji(20, 100, 96));
     k.degis(dakika(6), dakika(20), fizyoloji(34, 140, 88));
-    k.degis(dakika(22), dakika(22), fizyoloji(34, 140, 88, GozTepkisi::Zayif));
     k.oyku = oyku(Oyku::Enkaz);
     v.push_back(k);
   }
@@ -64,12 +60,12 @@ Senaryo deprem() {
   v.back().arizaEkle(dakika(12), Ariza::BileklikCikti);
   v.back().oyku = oyku(Oyku::Enkaz);
 
-  // Sarı (nefes 24); 18. dakikada nefesi durur (kırmızı). 21. dakikada nabzı da durur,
-  // göz tepkisi kaybolur: göz modülü ölçünce mor.
+  // Sarı (nefes 24); 18. dakikada nefesi durur (kırmızı). 21. dakikada nabzı da durur
+  // (mor).
   {
     SanalKazazede k = kazazede("göğsü ezilmiş", Yas::Yetiskin, fizyoloji(24, 108, 94));
     k.degis(dakika(18), dakika(18), fizyoloji(0, 108, 94));
-    k.degis(dakika(21), dakika(21), fizyoloji(0, 0, 94, GozTepkisi::Yok));
+    k.degis(dakika(21), dakika(21), fizyoloji(0, 0, 94));
     k.oyku = oyku(Oyku::Enkaz);
     v.push_back(k);
   }

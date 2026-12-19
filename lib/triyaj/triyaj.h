@@ -4,25 +4,27 @@
 // renk ve bu rengin sebebini döndürür. Bu yüzden bilgisayarda test edilir; ESP32'de de
 // aynen çalışacak biçimde yazıldı.
 //
-// Bulgular farklı yerlerden ve farklı zamanlarda gelir: nabız kazazede bilekliğinden,
-// solunum solunum sensöründen, göz tepkisi göz modülünden. Motor her yeni bilgide
+// Bulgular farklı yerlerden ve farklı zamanlarda gelir: nabız ve oksijen kazazede
+// bilekliğinden, solunum solunum sensöründen (kanül ya da maske). Motor her yeni bilgide
 // yeniden çalıştırılır; o an bilinenlerle karar verir.
 //
-// Renk üç değerden çıkar: solunum, nabız ve göz bebeğinin ışığa tepkisi. Kazazedenin
+// Renk üç değerden çıkar: solunum, nabız ve oksijen (SpO2). Kazazedenin
 // yarası ya da olayın öyküsü rengi değiştirmez. Her değer normal, anormal ya da kritik
 // sayılır:
-//   - Üçünde de yaşam belirtisi yok (nefes yok, nabız yok, göz tepkisi yok): mor.
+//   - Yaşam belirtisi yok (nefes yok ve nabız yok): mor. Oksijene bakılmaz: nabız yokken
+//     ölçülemez.
 //   - Bir değer kritik: kırmızı. Tek değer yeter.
 //   - Çocukta ve bebekte düzensiz nefes de kritiktir (JumpSTART; Romig'in START ve
 //     JumpSTART sunumu, 2006). Yetişkinde START'ta böyle bir kural yok; renge girmez.
 //   - Üç değer de normal: yeşil.
 //   - Diğer bütün durumlar: sarı.
-// Kural proje raporundan alındı (10 Aralık 2026 kararı). START'tan farkları: START
-// bilince de bakar (basit bir komuta uyuyor mu?); bizde bilinç sorusu yok, yerine göz
-// tepkisi var. START'ta hava yolu açılınca da nefes almayan kazazede siyahtır; bizde
-// kırmızıdır, mor için nabzın ve göz tepkisinin de olmaması gerekir.
+// Kural proje raporundan alındı (10 Aralık 2026 kararı); raporda üçüncü değer göz tepkisiydi,
+// göz modülü projeden çıkınca yerine oksijen geldi (19 Aralık 2026 kararı). START'tan
+// farkları: START bilince de bakar (basit bir komuta uyuyor mu?), oksijene bakmaz; bizde
+// bilinç sorusu yok, yerine oksijen var. START'ta hava yolu açılınca da nefes almayan
+// kazazede siyahtır; bizde kırmızıdır, mor için nabzın da olmaması gerekir.
 //
-// Mor yalnız üç değer de kesin olarak "yok" olduğunda verilir; sensör emin değilse
+// Mor yalnız nefes de nabız da kesin olarak "yok" olduğunda verilir; sensör emin değilse
 // verilmez. Ekranda "vefat" değil "yaşam belirtisi alınamadı" yazılır. Sensörler takılı
 // kalır; bir belirti dönerse renk de değişir.
 //
@@ -37,11 +39,13 @@
 //   Mayo Clinic:       https://www.mayoclinic.org/healthy-lifestyle/fitness/expert-answers/heart-rate/faq-20057979
 //   PALS 2025, yavaş nabız: https://cpr.heart.org/-/media/CPR-Files/CPR-Guidelines-Files/2025-Accessible/Algorithm-PALS-Bradycardia-LngDscrp-250729-Ed.pdf
 //   PALS 2025, hızlı nabız: https://cpr.heart.org/-/media/CPR-Files/CPR-Guidelines-Files/2025-Accessible/Algorithm-PALS-Tachyarrhythmia-LngDscrp-250729-Ed.pdf
+//   Oksijen:           WHO, Pulse Oximetry Training Manual (her yaşta %95 ve üstü normal,
+//                      %90'ın altı acil)
 //   PALS 2015 tablosu: https://www.pedscases.com/sites/default/files/VitalSignsChart3.pdf
 //
 // Eksik bilgi: bilinen bir değer kritikse renk hemen kırmızıdır. Kritik değer yoksa ve
-// bir değer eksikse renk "Belirsiz" olur, çünkü eksik değer kritik çıkabilir. Örnek: göz
-// henüz ölçülmedi; ekran göz tepkisinin ölçülmesini ister.
+// bir değer eksikse renk "Belirsiz" olur, çünkü eksik değer kritik çıkabilir. Örnek:
+// nefes hızı henüz sayılmadı.
 //
 // Tırnak dolumuna bakılmaz: START 1996'da tırnak dolumu yerine bilek nabzını koydu
 // (soğukta daha doğru). Nabzı bileklik ölçer.
@@ -52,23 +56,12 @@ enum class Renk {
   Yesil,
   Sari,
   Kirmizi,
-  Mor,      // üç değerde de yaşam belirtisi yok
+  Mor,      // yaşam belirtisi yok: nefes de nabız da yok
   Belirsiz  // bir bilgi eksik: renk henüz verilemez
 };
 
 // Üç durumlu cevap: bir bulguya henüz bakılmadıysa "Bilinmiyor" kalır.
 enum class Cevap { Bilinmiyor, Evet, Hayir };
-
-// Göz bebeğinin ışığa tepkisi. Göz modülü ölçer: beyaz ışık yanınca göz bebeğinin ne
-// kadar ve ne hızla küçüldüğüne bakar. Seviyelerin kamerada hangi sayılarla ayrılacağı
-// göz modülünün kodu yazılırken kaynaktan belirlenecek.
-enum class GozTepkisi {
-  Bilinmiyor,  // ölçülmedi ya da ölçüm emin değil
-  Normal,      // hızla küçülüyor
-  Gecikmeli,   // küçülüyor ama yavaş: sarı
-  Zayif,       // çok az küçülüyor: kırmızı
-  Yok          // hiç küçülmüyor: kırmızı; nefes ve nabız da yoksa mor
-};
 
 // Kazazedenin yaş grubu; sınırlar buna göre seçilir. Personel kazazedenin görünüşüne
 // göre seçer.
@@ -84,16 +77,15 @@ enum class Adim {
   SolunumHizi,  // dakikadaki nefes
   SolunumDuzeni,  // nefes düzenli mi? (yalnız çocukta ve bebekte renge girer)
   Dolasim,      // nabız: var mı, dakikada kaç?
-  Goz,          // göz bebeğinin ışığa tepkisi
+  Oksijen,      // SpO2
   Hicbiri
 };
 
 // Bir kazazedenin o anki bulguları. Bakılmayan her bulgu "bilinmiyor" ile başlar.
-// Oksijen (SpO2) ve sıcaklık burada yok: rengi etkilemezler, kayda girerler.
 struct Bulgular {
   Yas yas = Yas::Yetiskin;  // personel seçer
 
-  // Solunum sensörü ölçer. Hayir ise kırmızı (göz ve nabız da yoksa mor).
+  // Solunum sensörü ölçer. Hayir ise kırmızı (nabız da yoksa mor).
   Cevap nefesAliyor = Cevap::Bilinmiyor;
   int solunumHizi = -1;  // dakikadaki nefes; -1 = ölçülmedi
   // Nefes bir kez durduysa, yeniden başlasa da kırmızı kalır (START: hava yolu açılınca
@@ -107,7 +99,7 @@ struct Bulgular {
   Cevap nabizVar = Cevap::Bilinmiyor;
   int nabizHizi = -1;  // dakikadaki nabız; -1 = ölçülmedi
 
-  GozTepkisi gozTepkisi = GozTepkisi::Bilinmiyor;  // göz modülü ölçer
+  int spo2 = -1;       // oksijen yüzdesi; -1 = ölçülmedi
 };
 
 // Bir değerin sınırları. Değer kritikAlt'tan küçük ya da kritikUst'ten büyükse
@@ -144,6 +136,10 @@ struct Esikler {
   // Bebek nabız: kritik 60'tan az ya da 220 ve üstü (PALS 2025; bebekte SVT sınırı 220).
   // Normal: PALS 2015'te uyanıkken 100-190.
   Aralik bebekNabiz{60, 100, 190, 219};
+
+  // Oksijen, her yaşta: normal 95-100, kritik 90'dan az (WHO). Ölçüm yanılabilir (soğuk el,
+  // kötü dolaşım); sınırda oynayan değer rengi hemen değiştirmez (akis.h, RenkFiltresi).
+  Aralik oksijen{90, 95, 100, 100};
 };
 
 // Bir değerin durumu.
@@ -153,14 +149,14 @@ enum class Durum { Bilinmiyor, Normal, Anormal, Kritik };
 struct DegerDurumlari {
   Durum solunum;
   Durum nabiz;
-  Durum goz;
+  Durum oksijen;
 };
 
 // Motorun cevabı.
 struct Karar {
   Renk renk;
   // Rengin sebebi; kayıtta yazılır ve ekranda gösterilir. Değerlerin sırası: solunum,
-  // nabız, göz.
+  // nabız, oksijen.
   //   Mor: Hicbiri.
   //   Kırmızı: kritik olan ilk değer (nefes yoksa Solunum).
   //   Sarı: normal olmayan ilk değer.

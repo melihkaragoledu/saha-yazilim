@@ -16,7 +16,8 @@
 //     2     ziyaret bitti mi
 //     3     nefes yok görüldü mü
 //     4     yaş grubu
-//     5     göz tepkisi (son ziyaretteki ölçüm)
+//     5     sıranın bilgileri (akis.h), değerlerin toplamı: 1 son ziyarette nefes yoktu,
+//           2 nefes vardı, 4 nabız vardı
 //     6     olay öyküsü (öykü değerlerinin toplamı, bkz. akis.h)
 //     7     ziyaret rengi
 //     8-11  son ziyaretin bittiği an (ms)
@@ -41,7 +42,7 @@
 //   - Olay özeti: kitteki kazazedeler ATT'nin gideceği sırayla, renk renk: kırmızı,
 //     belirsiz, sarı, yeşil, mor; aynı renkte bileklik numarası. START'ta önce kırmızılar
 //     taşınır; belirsizin kırmızıdan sonra gelmesi proje kararı (sıradaki kazazede ile aynı).
-//   - Kazazede: son değerler, göz tepkisi, öykü, sensör sorunları ve son 30 dakikanın
+//   - Kazazede: son değerler, öykü, sensör sorunları ve son 30 dakikanın
 //     yazıyla çizilmiş grafiği (▁▂▃▄▅▆▇█). Grafik, telefonda uygulama olmadan görülebilsin
 //     diye yazıyla.
 // Metin en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında
@@ -60,8 +61,9 @@ int kazazedeKodu(int kitNo, int bileklik, char* yazi, int boyut);
 
 // --- Kalıcı bellek ---
 
-// 1: değerler bitlerle sıkıştırılıyordu; 2: bilinç vardı; 3: göz maskesi vardı.
-constexpr uint8_t kKayitSurumu = 4;
+// 1: değerler bitlerle sıkıştırılıyordu; 2: bilinç vardı; 3: göz maskesi vardı;
+// 4: göz tepkisi vardı.
+constexpr uint8_t kKayitSurumu = 5;
 constexpr int kBaslikBayt = 13;
 constexpr int kParcaBaslikBayt = 5;
 constexpr int kDakikaBayt = 6;
@@ -98,8 +100,7 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
 //
 // Saat: merkezin saati her açılışta sıfırdan başlar; gerçek saat (RTC) yok. Kapalı kalınan
 // süre bilinemediği için yüklerken kayıttaki zamanlar kaydırılır: kaydın yazıldığı an,
-// yüklemenin anı olur; dakika kayıtları kaldığı yerden sürer. Göz ise beklemez: yüklenen
-// her kazazedenin göz zamanı hemen gelir (gozHemen, sira.h). İkisi de proje kararı.
+// yüklemenin anı olur; dakika kayıtları kaldığı yerden sürer (proje kararı).
 constexpr uint8_t kDosyaSurumu = 1;
 constexpr int kDosyaAdiEnFazla = 64;  // sonuna ".yeni" eklenmiş hâli de sığmalı
 

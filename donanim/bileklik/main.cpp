@@ -3,7 +3,7 @@
 // Ne yapar:
 //   - Nabız sensöründen (MAX30102) saniyede 50 ölçüm alır. Saniyede bir nabzı, oksijeni ve
 //     sinyalin kalitesini bulur (lib/sensor/ppg.h), merkeze gönderir.
-//   - Kanüldeki iki termistörün gerilimini (ADS1115) saniyede 20 kez okur: burundaki A0'da,
+//   - Kanüldeki (ya da maskedeki) iki termistörün gerilimini (ADS1115) saniyede 20 kez okur: burundaki A0'da,
 //     ağızdaki A1'de (elektronik ekibinin kararı, 11 Aralık 2026). Hangisi nefes bulursa
 //     merkeze gönderilir; saniyede bir de "takılı mı" gider (lib/sensor/ntc.h). Ağzından
 //     nefes alan kazazede böylece "nefes yok" görünmez. İkisi aynı nefesi bulursa merkez
@@ -195,11 +195,11 @@ void ekraniCiz(uint32_t simdi) {
 
   // Sensörler: personel takarken neyin eksik olduğunu görür.
   if (!sonOkuma.temas && !kanulTakili()) {
-    satirYaz(3, "Sensör ve kanül yok");
+    satirYaz(3, "Hiçbir sensör yok");
   } else if (!sonOkuma.temas) {
     satirYaz(3, "Sensör değmiyor");
   } else if (!kanulTakili()) {
-    satirYaz(3, "Kanül takılı değil");
+    satirYaz(3, "Kanül/maske yok");
   } else if (sonOkuma.kipirdama) {
     satirYaz(3, "Sinyal bekleniyor");
   } else {

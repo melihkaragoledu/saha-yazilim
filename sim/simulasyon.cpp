@@ -15,8 +15,7 @@ const char* sebepAdi(Sebep s) {
     case Sebep::NefesDondu: return "nefes döndü";
     case Sebep::IlkBakis: return "ilk bakış";
     case Sebep::YeniKazazede: return "yeni kazazede";
-    case Sebep::Sensor: return "sensör";
-    default: return "göz ölçülemedi";
+    default: return "sensör";
   }
 }
 
@@ -102,7 +101,6 @@ void Simulasyon::saniye() {
   kolaEkranGonder(t);
   uint8_t m[kMesajEnFazlaBayt];
   cantayaGonder(m, kol_.saniye(t, m), t);
-  gozModulleri(t);
   // 3. Personel.
   personel(t);
   // 4. Renk değişimleri (ilk ziyareti bitmiş kazazedelerde).
@@ -110,30 +108,11 @@ void Simulasyon::saniye() {
     if (!renkBiliniyor_[b]) continue;
     const Renk r = kazazedeKarari(canta_.kit()[b], t).renk;
     if (r != sonRenk_[b]) {
-      olay(OlayTuru::RenkDegisti, t, b, sahneOf(b), Sebep::Goz, r, sonRenk_[b]);
+      olay(OlayTuru::RenkDegisti, t, b, sahneOf(b), Sebep::Sensor, r, sonRenk_[b]);
       sonRenk_[b] = r;
     }
   }
   simdi_ += 1000;
-}
-
-// Her kazazedenin göz modülü: biten ölçümün sonucunu gönderir, çanta "ölç" dediyse başlar.
-void Simulasyon::gozModulleri(uint32_t t) {
-  uint8_t m[kMesajEnFazlaBayt];
-  for (int i = 0; i < adet_; ++i) {
-    if (bileklik_[i] < 0) continue;
-    if (gozOlcuyor_[i] && farkMs(t, gozBitisMs_[i]) >= 0) {
-      gozOlcuyor_[i] = false;
-      GozTepkisi g = sahne_[i].durum(t).goz;
-      if (sahne_[i].gozKapali) g = GozTepkisi::Bilinmiyor;
-      canta_.mesajAl(m, gozMesaji(ayar_.kitNo, bileklik_[i], g, m), t);
-      kolaEkranGonder(t);
-    }
-    if (canta_.gozIsteMesajiHazirla(bileklik_[i], t, m) > 0 && sensor_[i].bileklikTakili()) {
-      gozOlcuyor_[i] = true;
-      gozBitisMs_[i] = t + static_cast<uint32_t>(ayar_.modulMs);
-    }
-  }
 }
 
 void Simulasyon::kolaEkranGonder(uint32_t t) {
@@ -225,7 +204,7 @@ bool Simulasyon::uyariyaBak(uint32_t t) {
 
 void Simulasyon::ziyaretiBitir(uint32_t t, OlayTuru tur) {
   const Renk r = kazazedeKarari(canta_.kit()[hedefBileklik_], t).renk;
-  olay(tur, t, hedefBileklik_, hedefSahne_, Sebep::Goz, r);
+  olay(tur, t, hedefBileklik_, hedefSahne_, Sebep::Sensor, r);
   renkBiliniyor_[hedefBileklik_] = true;
   sonRenk_[hedefBileklik_] = r;
   is_ = Is::Bos;
@@ -311,22 +290,13 @@ void Simulasyon::personel(uint32_t t) {
   const int32_t gecen = farkMs(t, ekranBasMs_);
   const SanalKazazede& s = sahne_[hedefSahne_];
   SanalSensorler& sensor = sensor_[hedefSahne_];
-  const Fizyoloji f = s.durum(t);
   const bool cevapZamani = gecen >= ayar_.cevapMs;
-  uint8_t m[kMesajEnFazlaBayt];
   switch (sonEkran_) {
     case Ekran::Tur:
       if (cevapZamani) bas(yasDugmesi(s.yas), t);
       break;
     case Ekran::SensorTak:
       if (gecen >= ayar_.sensorTakmaMs && !sensor.bileklikTakili()) sensor.bileklikVeSolunumTak(t);
-      break;
-    case Ekran::GozOlc:
-      // Göz açıksa modül kendiliğinden ölçer. Kapalıysa personel kapağı elle açar.
-      if (s.gozKapali && gecen >= ayar_.gozOlcmeMs) {
-        canta_.mesajAl(m, gozMesaji(ayar_.kitNo, hedefBileklik_, f.goz, m), t);
-        kolaEkranGonder(t);
-      }
       break;
     case Ekran::Olcuyor:
       if (gecen >= ayar_.enUzunBeklemeMs) {

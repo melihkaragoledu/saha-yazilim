@@ -1,9 +1,8 @@
 // Haberleşme: kitin parçaları arasında giden mesajlar.
 //
 // Kitte çanta ünitesi (motor ve kayıt burada çalışır), kol ünitesi (personelin ekranı) ve
-// her kazazede için bileklik (nabız, oksijen, düğme), solunum sensörü ve göz modülü
-// (gözlükte, göz tepkisini ölçer) var. Hepsi yalnız çanta ünitesiyle konuşur; birbirleriyle
-// konuşmazlar.
+// her kazazede için bileklik (nabız, oksijen, düğme) ve solunum sensörü (kanül ya da
+// maske) var. Hepsi yalnız çanta ünitesiyle konuşur; birbirleriyle konuşmazlar.
 //
 // Kablosuz yöntem (malzeme listesindeki sistem): merkezin kurduğu Wi-Fi ağında UDP (bkz.
 // donanim/README.md). Bir mesaj en çok 250 bayt (eski öneri ESP-NOW'un sınırı; kalabilir).
@@ -11,8 +10,8 @@
 // Bu yüzden bilgisayarda test edilir.
 //
 // Eşleşme (proje kararı): kit hazırlanırken her cihaza kitin numarası, sensörlere bir de
-// kazazede numarası yazılır. Bir kazazedenin bilekliği, solunum sensörü ve göz modülü aynı
-// numarayı taşır (ör. H03'ün üçü de 3. kazazede). Her mesajda kit numarası var; çanta başka
+// kazazede numarası yazılır. Bir kazazedenin bilekliği ve solunum sensörü aynı numarayı
+// taşır (ör. H03'ün ikisi de 3. kazazede). Her mesajda kit numarası var; çanta başka
 // kitin mesajını yok sayar. Aynı yerde çalışan iki kit böylece karışmaz.
 //
 // Zaman: cihazlar saat göndermez. Çanta, mesajın geldiği anı okumanın zamanı sayar.
@@ -22,9 +21,8 @@
 //     gelen nefes, solunum sensörünün 0,6 saniye kuralıyla tek nefes sayılır.
 //   - Personelin girişi hangi ekrana verildiğini de taşır. Ekran değiştiyse çanta girişi
 //     yok sayar: iki kez gelen "Yetişkin" girişi sıradaki ekranı geçmez.
-//   - İki kez gelen göz sonucu aynı ölçümü iki kez yazar; sonuç değişmez.
 //
-// Biçim: her değer bir bayt; sayılarda 255 = yok. Kit numarası, nabız ve kalan süre iki
+// Biçim: her değer bir bayt; sayılarda 255 = yok. Kit numarası ve nabız iki
 // bayt (küçük bayt önce; 65535 = yok). Evet/hayır 1 ya da 0. Seçenekler (renk,
 // ekran...) sıra numarasıyla, kayit.h'deki gibi. Kazazede: kitteki yeri (0 = H01).
 //   Başlık, 4 bayt: 0 mesaj türü, 1-2 kit numarası, 3 kazazede (255 = yok)
@@ -33,7 +31,6 @@
 //     Solunum     solunum sensörü → çanta, saniyede bir ve her nefeste: takılı, nefes
 //     Dugme       bileklik → çanta: personel bilekliğin düğmesine bastı, ziyaret başlar
 //     Giris       kol → çanta: cevaplanan ekran, giriş, yaş grubu (yalnız Tur girişinde okunur)
-//     Goz         göz modülü → çanta: göz tepkisi; 0 = ölçemedi (göz kapalı, gözlük kaymış)
 //     Oyku        kol → çanta: öykü, var mı
 //     Bakilmamis  kol → çanta: bakılmamış kazazede var mı (kazazede 255)
 //     QrIste      kol → çanta: QR metni iste (kazazede 255 = olay özeti)
@@ -46,7 +43,6 @@
 //                 nefes alıyor mu, bilekliğin ve solunum sensörünün durumu
 //     Durum       çanta → bileklik, saniyede bir, kullanımdaki her bilekliğe: Degerler'deki
 //                 değerler ve ziyaret sürüyor mu. Bileklik rengi ve değerleri gösterir.
-//     GozIste     çanta → göz modülü: bu kazazedenin gözünü şimdi ölç
 
 #pragma once
 
@@ -69,9 +65,7 @@ enum class MesajTuru {
   YanipSon,
   TestIste,
   Degerler,
-  Goz,
-  Durum,
-  GozIste
+  Durum
 };
 
 constexpr int kKitBoyu = 10;  // kitteki bileklik: en çok 10 kazazede
@@ -92,12 +86,11 @@ enum class Giris { Tur, Atla, YasSor };
 struct EkranBilgisi {
   bool siraVar = false;            // gidilecek kazazede var
   int siraKazazede = -1;           // sıradaki kazazede; -1 = yeni kazazede (boş bileklik tak)
-  Sebep sebep = Sebep::Goz;        // neden gidilecek
+  Sebep sebep = Sebep::Sensor;     // neden gidilecek
   Renk siraRenk = Renk::Belirsiz;  // sıradaki kazazedenin rengi
   int ziyaretKazazede = -1;        // ziyaret edilen kazazede; -1 = ziyaret yok
   Ekran ekran = Ekran::Bitti;      // ziyaretin ekranı
   Karar karar{Renk::Belirsiz, Adim::Hicbiri};  // ziyaretin kararı
-  int kalanSn = -1;  // sıradaki göz ölçme zamanına kalan saniye; -1 = yok
   int kullanilan = 0;  // kullanımdaki bileklikler: değerlerinin toplamı, 1 = H01, 2 = H02, 4 = H03...
 };
 
@@ -125,8 +118,6 @@ int ekranMesaji(int kitNo, const EkranBilgisi& e, uint8_t m[]);
 int yanipSonMesaji(int kitNo, int kazazede, uint8_t m[]);
 int testIsteMesaji(int kitNo, int kazazede, uint8_t m[]);  // kazazede -1 = test bitti
 int degerMesaji(int kitNo, int kazazede, const Degerler& d, uint8_t m[]);
-int gozMesaji(int kitNo, int kazazede, GozTepkisi g, uint8_t m[]);
-int gozIsteMesaji(int kitNo, int kazazede, uint8_t m[]);
 int durumMesaji(int kitNo, int kazazede, const Degerler& d, bool ziyarette, uint8_t m[]);
 
 // Uzunluğu uzunluk bayt olan bir QR metni kaç parçada gider.
@@ -149,7 +140,6 @@ bool oykuOku(const uint8_t m[], Oyku& o, bool& var);
 bool bakilmamisOku(const uint8_t m[], bool& var);
 bool ekranOku(const uint8_t m[], EkranBilgisi& e);
 bool degerOku(const uint8_t m[], Degerler& d);
-bool gozOku(const uint8_t m[], GozTepkisi& g);
 bool durumOku(const uint8_t m[], Degerler& d, bool& ziyarette);
 
 // Kol ünitesi QR parçalarını burada birleştirir.

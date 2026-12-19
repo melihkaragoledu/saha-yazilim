@@ -11,7 +11,7 @@
 //   - Eğitimsiz kullanıcı için günlük dil ve büyük düğmeler: bir sayfada en çok 4 düğme,
 //     ekranda tek soru. Zemin rengi kazazedenin rengi.
 //   - Sayfalar:
-//       Bekle  gidilecek kazazede yok; gözün otomatik ölçülmesine kalan süre.
+//       Bekle  gidilecek kazazede yok; sensörler izliyor.
 //       Git    "H-03'e git" ve nedeni. O kazazedenin bilekliği yanıp söner.
 //       Soru   ziyaret: çantadaki ziyaretin ekranı (akis.h), günlük dille. Yaş sorusundan
 //              sonraki ekranlarda "Yaş grubu" düğmesi: yanlış seçilen yaş grubu düzeltilir.

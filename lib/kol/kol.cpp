@@ -33,8 +33,7 @@ const char* sebepYazisi(Sebep s) {
     case Sebep::NefesDondu: return "Nefesi geri geldi";
     case Sebep::IlkBakis: return "İlk bakış yapılmadı";
     case Sebep::YeniKazazede: return "Boş bilekliği tak, düğmesine bas";
-    case Sebep::Sensor: return "Sensörlerini kontrol et";
-    default: return "Gözü ölçülemedi, gözlüğüne bak";
+    default: return "Sensörlerini kontrol et";
   }
 }
 
@@ -393,13 +392,7 @@ void KolUnitesi::bekleSayfasi() {
     return;
   }
   satirYaz(g_.baslik, "Bekle");
-  if (e_.kalanSn >= 0) {
-    int dakika = (e_.kalanSn + 59) / 60;  // yukarı yuvarlanır
-    if (dakika < 1) dakika = 1;
-    std::snprintf(g_.satir1, kSatirBoyu, "Göz %d dk sonra otomatik ölçülür", dakika);
-  } else {
-    satirYaz(g_.satir1, "Gidilecek kazazede yok");
-  }
+  satirYaz(g_.satir1, "Gidilecek kazazede yok");
   alttakiler();
 }
 
@@ -430,13 +423,9 @@ void KolUnitesi::soruSayfasi() {
       dugmeEkle(Is::Menu, "Menü");
       return;
     case Ekran::SensorTak:
-      satirYaz(g_.satir1, "Bileklik, kanül ve gözlüğü tak");
-      satirYaz(g_.satir2, "Ölçüm başlayınca ekran kendiliğinden geçer");
-      break;
-    case Ekran::GozOlc:
-      satirYaz(g_.satir1, "Göz ölçülüyor");
-      satirYaz(g_.satir2, "Göz kapalıysa kapağını elle aç");
-      satirYaz(g_.satir3, "Sonuç gelince geçer");
+      satirYaz(g_.satir1, "Bilekliği ve kanülü tak");
+      satirYaz(g_.satir2, "Burnu yaralıysa kanül yerine maske");
+      satirYaz(g_.satir3, "Ölçüm başlayınca geçer");
       break;
     default:  // Olcuyor
       satirYaz(g_.satir1, "Ölçülüyor, bekle");
@@ -449,7 +438,7 @@ void KolUnitesi::soruSayfasi() {
 
 void KolUnitesi::uyariSayfasi() {
   g_.kazazede = e_.siraKazazede;
-  g_.renk = e_.siraRenk;  // kırmızı; nefesi ve nabzı duran, göz ölçümüyle mor da olabilir
+  g_.renk = e_.siraRenk;  // kırmızı; nefesi de nabzı da durduysa mor
   if (e_.sebep == Sebep::NefesDurdu) {
     std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NEFESİ DURDU", e_.siraKazazede + 1);
   } else if (e_.sebep == Sebep::NabizDurdu) {

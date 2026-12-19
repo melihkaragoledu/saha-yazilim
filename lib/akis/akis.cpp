@@ -14,6 +14,7 @@ void sensorleriOku(const Kazazede& k, uint32_t simdiMs, Bulgular& b) {
   if (nabiz != Cevap::Bilinmiyor) {
     b.nabizVar = nabiz;
     b.nabizHizi = k.bileklik.nabiz(simdiMs);
+    b.spo2 = k.bileklik.spo2(simdiMs);  // nabız yoksa -1
   }
   const Cevap nefes = k.solunum.nefesAliyor();
   if (nefes != Cevap::Bilinmiyor) b.nefesAliyor = nefes;
@@ -185,20 +186,12 @@ void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs) {
   if (nefesGorundu(k)) k.nefesVardi = true;
   if (k.bulgular.nabizVar == Cevap::Evet) k.nabizVardi = true;
   renkFiltrele(k, simdiMs);  // dakika kaydına bekletilmiş renk girer
-  dakikaIsle(k, simdiMs);
-}
-
-void gozSonucuYaz(Kazazede& k, GozTepkisi g, uint32_t simdiMs) {
-  if (g == GozTepkisi::Bilinmiyor) return;
-  const GozTepkisi eski = k.bulgular.gozTepkisi;
-  if (eski != GozTepkisi::Bilinmiyor && g != eski && g != k.gozAday) {
-    k.gozAday = g;  // göz zamanı da kalkmaz: modül yeniden ölçer
-    return;
+  // Nefesi de nabzı da hiç görülmedi, mor oldu: personel onu zaten böyle gördü (akis.h).
+  if (k.olculdu && !k.nefesVardi && !k.nabizVardi &&
+      kazazedeKarari(k, simdiMs).renk == Renk::Mor) {
+    k.ziyaretRengi = Renk::Mor;
   }
-  k.gozAday = GozTepkisi::Bilinmiyor;
-  k.bulgular.gozTepkisi = g;
-  k.gozMs = simdiMs;
-  k.gozHemen = false;
+  dakikaIsle(k, simdiMs);
 }
 
 Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs) {
@@ -210,15 +203,13 @@ Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs) {
 }
 
 Ziyaret::Ziyaret(Kazazede& k, uint32_t simdiMs)
-    : k_(k), ilk_(!k.olculdu), turSecildi_(k.turSecildi) {
-  // Göz her ziyarette yeniden ölçülür (yeni_'de bilinmiyor). Yaş grubu sorulmaz.
-  yeni_.yas = k.bulgular.yas;
+    : k_(k), ilk_(!k.olculdu), turSecildi_(k.turSecildi), basMs_(simdiMs), yas_(k.bulgular.yas) {
   ilerle(simdiMs);
 }
 
 void Ziyaret::tur(Yas y, uint32_t simdiMs) {
   if (ekran_ != Ekran::Tur) return;
-  yeni_.yas = y;
+  yas_ = y;
   turSecildi_ = true;
   yasSoruluyor_ = false;
   ilerle(simdiMs);
@@ -228,12 +219,6 @@ void Ziyaret::yasSor() {
   if (ekran_ == Ekran::Bitti) return;
   yasSoruluyor_ = true;
   ekran_ = Ekran::Tur;
-}
-
-void Ziyaret::goz(GozTepkisi g, uint32_t simdiMs) {
-  if (ekran_ == Ekran::Bitti || g == GozTepkisi::Bilinmiyor) return;
-  yeni_.gozTepkisi = g;
-  ilerle(simdiMs);
 }
 
 void Ziyaret::atla(uint32_t simdiMs) {
@@ -250,9 +235,11 @@ Karar Ziyaret::karar(uint32_t simdiMs) const {
 
 Bulgular Ziyaret::anlik(uint32_t simdiMs) const {
   // Yalnız sensörlerin o anki değerleri: önceki ziyaretin değerleri kullanılmaz.
-  Bulgular b = yeni_;
+  Bulgular b;
+  b.yas = yas_;
   b.nabizVar = k_.bileklik.nabizVar(simdiMs);
   b.nabizHizi = k_.bileklik.nabiz(simdiMs);
+  b.spo2 = k_.bileklik.spo2(simdiMs);
   if (olcuyor(k_.solunum.durum(simdiMs))) {
     b.nefesAliyor = k_.solunum.nefesAliyor();
     b.solunumHizi = k_.solunum.solunumHizi();
@@ -286,12 +273,8 @@ void Ziyaret::ilerle(uint32_t simdiMs) {
     return;
   }
 
-  if (yeni_.gozTepkisi == GozTepkisi::Bilinmiyor) {
-    ekran_ = Ekran::GozOlc;
-    return;
-  }
-
-  if (renk != Renk::Belirsiz) {
+  const bool sureDoldu = ilk_ || farkMs(simdiMs, basMs_) >= kTekrarEnAzMs;
+  if (renk != Renk::Belirsiz && sureDoldu) {
     bitir(simdiMs);
     return;
   }
@@ -300,15 +283,13 @@ void Ziyaret::ilerle(uint32_t simdiMs) {
 
 void Ziyaret::bitir(uint32_t simdiMs) {
   kaydaYaz(k_, simdiMs);  // sensörlerin son değerleri (dakikaları çanta işler)
-  // Bu ziyarette girilenler yazılır; girilemeyenlerde eski değer kalır.
   Bulgular& b = k_.bulgular;
   if (turSecildi_) {
     k_.turSecildi = true;
-    b.yas = yeni_.yas;
+    b.yas = yas_;
   }
-  if (yeni_.gozTepkisi != GozTepkisi::Bilinmiyor) b.gozTepkisi = yeni_.gozTepkisi;
 
-  // Personel kazazedeyi bu renkle gördü; sıradaki kötüleşme buna göre. Göz ölçümü
+  // Personel kazazedeyi bu renkle gördü; sıradaki kötüleşme buna göre. Renk
   // beklemez: renk titremesi önlemi bu renkten baştan başlar.
   k_.renkFiltresi.var = false;
   const Karar karar = kazazedeKarari(k_, simdiMs);
@@ -322,8 +303,5 @@ void Ziyaret::bitir(uint32_t simdiMs) {
   k_.nabizVardi = b.nabizVar == Cevap::Evet;
   k_.olculdu = true;
   k_.sonZiyaretMs = simdiMs;
-  k_.gozHemen = false;
-  k_.gozMs = simdiMs;
-  k_.gozAday = GozTepkisi::Bilinmiyor;
   ekran_ = Ekran::Bitti;
 }

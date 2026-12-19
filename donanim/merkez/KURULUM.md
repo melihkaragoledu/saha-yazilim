@@ -95,15 +95,14 @@ senaryosu, 13. dakikadan başlar). **Değerler gerçek ölçüm değildir:** her
 - Kazazedelerin kaydı dakikada bir `donanim/merkez/kit.bin` dosyasına yazılır. Program
   kapanıp açılınca (elektrik kesilince de) buradan geri okunur.
 - Pi'nin pilli saati yok: kapalıyken geçen süre bilinmez. Geri okunan kayıtta son bakışın
-  zamanı, kaydın yazıldığı ana göre hesaplanır. Yeniden açılınca mor olmayan her kazazedenin
-  gözü hemen ölçülür.
+  zamanı, kaydın yazıldığı ana göre hesaplanır.
 - **Eski olaylar:** "Yeni olay" sayfasının sağ altındaki "Eski olaylar" düğmesiyle arşivdeki
   olaylara ekrandan bakılır.
 - **Yeni olay:** Tablonun sağ üstündeki "Yeni olay" düğmesi "Emin misiniz?" diye sorar.
   "Evet, yeni olay başlat" denince eski olay aynı klasöre arşivlenir (`olay_001.bin`,
   `olay_002.bin`...), tablo boşalır. Arşiv dosyaları silinmez; gerekirse bir USB belleğe
   kopyalanır. Arşiv yazılamazsa (ör. SD kart dolu) hiçbir şey silinmez, ekranda yazar.
-- Kayıt dosyasının biçimi 11 Aralık 2026'da değişti (göz maskesi çıktı): eski biçimdeki
+- Kayıt dosyasının biçimi 19 Aralık 2026'da değişti (göz modülü çıktı): eski biçimdeki
   `kit.bin` açılmaz, kit boş başlar.
 
 ## Sorun olursa

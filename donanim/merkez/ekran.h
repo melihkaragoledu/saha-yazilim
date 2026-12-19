@@ -2,15 +2,15 @@
 //
 // Sayfalar:
 //   - Tablo: kitteki kazazedeler, her biri bir satır: bileklik ve renk, nabız, oksijen,
-//     nefes, göz tepkisi; neye ne zaman bakılacağı ("Göz · 3 dk sonra") ve son bakıştan
-//     beri geçen süre; sensör sorunu varsa altında.
+//     nefes; personelin gitmesi gerekiyorsa sebebi ("Nefesi durdu"), gerekmiyorsa
+//     "Sensörler izliyor"; son bakıştan beri geçen süre; sensör sorunu varsa altında.
 //     Solda renklere göre sayılar, sıradaki kazazede ("İLK GİDİLECEK": biri kötüleşti ya da
-//     bakılmadı; "SIRADAKİ KONTROL": yalnız kontrol zamanı geldi), sürmekte olan ziyaret ve "Olay
+//     bakılmadı; "SIRADAKİ KONTROL": yalnız sensörüne bakılacak), sürmekte olan ziyaret ve "Olay
 //     özeti" (QR) düğmesi; sağ üstte "Yeni olay" düğmesi. Bir satıra dokununca o
 //     kazazedenin sayfası açılır.
 //   - Kazazede: rengin sebebi; nabız, nefes ve oksijen birer satır: solda değer ve durumu
 //     (normal, yüksek, düşük, kritik), sağda son 30 dakikanın grafiği (dakika kayıtlarından).
-//     Altta göz tepkisi, yaş grubu, son bakış ve "ATT için QR" düğmesi.
+//     Altta yaş grubu, son bakış, nefesin durup durmadığı ve "ATT için QR" düğmesi.
 //   - QR: ATT'nin telefonla okutacağı metin (lib/kayit: olay özeti ya da kazazedenin
 //     metni). Dakikada bir yenilenir (danışman: dinamik QR).
 //   - Yeni olay: "Emin misiniz?" Yanlışlıkla basılmasın diye "Evet" düğmesi "Yeni olay"

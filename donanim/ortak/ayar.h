@@ -6,9 +6,8 @@
 // (7 → TRIYAJ-007).
 constexpr int kKitNo = 7;
 
-// Kazazede bilekliğinin ve göz modülünün numarası: 0 = H01, 1 = H02, ... 9 = H10. Her
-// cihaza yüklemeden önce değiştirilir; numara cihazın üstüne de yazılır. Bir kazazedenin
-// bilekliği ile göz modülünün numarası aynı olmalı.
+// Kazazede bilekliğinin numarası: 0 = H01, 1 = H02, ... 9 = H10. Her bilekliğe yüklemeden
+// önce değiştirilir; numara bilekliğin üstüne de yazılır.
 constexpr int kKazazedeNo = 0;
 
 // Merkezin Wi-Fi ağının şifresi (en az 8 harf). Merkezin kurulum notundaki şifreyle aynı.

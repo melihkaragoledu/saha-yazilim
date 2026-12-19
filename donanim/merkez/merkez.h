@@ -6,10 +6,9 @@
 //   - personel bilekliğine ekran bilgisi (sıradaki kazazede, sürmekte olan ziyaret),
 //   - sıradaki kazazedenin bilekliğine "yanıp sön",
 //   - kullanımdaki her bilekliğe durumu (renk, değerler, ziyarette mi),
-//   - göz ölçme zamanı gelen kazazedenin göz modülüne "ölç",
 //   - test modunda personel bilekliğine seçilen kazazedenin değerleri.
 // Gelen mesajdan sonra:
-//   - Sensör okuması dışındaki her mesaj (düğme, personelin girişi, göz sonucu, QR isteği)
+//   - Sensör okuması dışındaki her mesaj (düğme, personelin girişi, QR isteği)
 //     ziyaretin ekranını değiştirebilir: yeni ekran bilgisi beklemeden hemen gider.
 //   - QR isteğinin cevabı (QR metninin parçaları) isteyen cihaza doğrudan gider. Wi-Fi
 //     doğrudan gönderilen mesajın ulaştığını denetler, ulaşmazsa yeniden gönderir;
