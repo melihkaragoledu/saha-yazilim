@@ -58,7 +58,8 @@ Ekran yatay kullanılır (1024 × 600); yön ayarı gerekmez. Ekranın HDMI kabl
 girişine yakın olan micro HDMI girişine (HDMI 0), dokunmatiğin USB kablosu Pi'nin bir USB
 girişine takılır. Program başka boyda bir ekranda da çalışır; görüntü ekrana sığdırılır.
 
-İlk deneme: `cd ~/triyaj-yazilim/donanim/merkez && ./merkez`. ESC ile kapanır.
+İlk deneme: `cd ~/triyaj-yazilim/donanim/merkez && ./merkez`. ESC ile ya da ekrandan kapanır:
+"Yeni olay" → "Çıkış" → "Evet, programı kapat".
 
 ## 5. Açılışta kendiliğinden başlasın
 
@@ -75,6 +76,14 @@ SON
 Pi yeniden açılınca masaüstüyle birlikte program da açılır. `baslat.sh` program çökerse onu
 yeniden başlatır.
 
+**Masaüstü simgesi:** Çıkıştan sonra programı yeniden açmak için. Bir kez çalıştırılır:
+
+```
+sh ~/triyaj-yazilim/donanim/merkez/simge.sh
+```
+
+Simgeye çift dokunulur. Pi ne yapılacağını sorarsa "Çalıştır" (Execute) seçilir.
+
 ## 6. Deneme modu (bileklik olmadan)
 
 ```
@@ -89,7 +98,7 @@ senaryosu; tablo boş başlar, ATT 20. dakikada gelir). **Değerler gerçek öl�
   dokununca (ya da sağ ok tuşuyla) 1 dakika ileri gider. Arada biri kötüleşirse ya da sensörü
   çıkarsa tam o anda durur; "İLK GİDİLECEK" kutusu kaçırılmaz. Sonra yeniden dokunun.
 - "Yeni olay" → "Evet": deneme baştan başlar.
-- ESC ile kapanır. Pi yeniden açılınca normal program yine kendiliğinden gelir.
+- ESC ile ya da "Yeni olay" → "Çıkış" ile kapanır. Pi yeniden açılınca normal program yine kendiliğinden gelir.
 
 ## Kayıt
 

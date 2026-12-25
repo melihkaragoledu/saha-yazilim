@@ -96,6 +96,7 @@ constexpr int32_t kRenkBeklemeMs = 30000;
 struct RenkFiltresi {
   bool var = false;        // kabul edilmiş bir karar var
   Karar kabul{};           // kabul edilen karar
+  DegerDurumlari degerler{};  // o karardaki değerlerin durumu; renkle birlikte değişir
   bool farkli = false;     // anlık karar kabul edilenden farklı
   uint32_t farkBasMs = 0;  // ne zamandan beri farklı
 };
@@ -168,6 +169,10 @@ Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs);
 // İlk ziyaret bittikten sonra sensörle gelen değişim kRenkBeklemeMs sürünce görünür;
 // o zamana kadar kabul edilen karar döner. "Nefes yok" ve "nabız yok" hemen görünür.
 Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs);
+
+// Her değerin durumu, kazazedenin rengiyle aynı anda değişir (merkezin tablosunda hangi değerin
+// rengi değiştirdiği böyle görünür; 25 Aralık 2026 kararı).
+DegerDurumlari kazazedeDegerleri(const Kazazede& k, uint32_t simdiMs);
 
 enum class Ekran {
   Tur,        // yetişkin / çocuk / bebek

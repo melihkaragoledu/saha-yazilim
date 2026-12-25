@@ -27,6 +27,8 @@ constexpr int kQrDugmeX = 720;      // kazazede sayfasının sağ altındaki "AT
 constexpr int kEvetX = 212;         // "Evet" düğmesinin sol kenarı; düğme ortada
 constexpr int kEvetUst = 350;       // "Emin misiniz?" sayfasının "Evet" düğmesi
 constexpr int kEvetBoy = 80;
+constexpr int kCikisX = 660;        // "Yeni olay" sayfasının üstündeki "Çıkış" düğmesi
+constexpr int kCikisEn = 160;
 constexpr int kEskiUst = 76;        // eski olaylar listesinin ilk satırı
 constexpr int kEskiBoy = 70;
 constexpr int kEskiSatir = 6;       // bir yapraktaki olay sayısı
@@ -220,6 +222,17 @@ int yaz(int x, int y, int boy, bool kalin, SDL_Color c, const char* s, int hiza 
   SDL_DestroyTexture(doku);
   SDL_FreeSurface(yuzey);
   return yer.w;
+}
+
+// Tablodaki bir değer: kritikse kırmızı, normal dışıysa sarı kutuda; değilse düz beyaz yazı.
+void tabloDegeri(int x, int y, const char* s, Durum durum) {
+  SDL_Color yazi = kBeyaz;
+  if (s[0] != '-' && (durum == Durum::Kritik || durum == Durum::Anormal)) {
+    const Renk k = durum == Durum::Kritik ? Renk::Kirmizi : Renk::Sari;
+    yuvarlakKutu(x - 8, y - 1, 84, 31, renkRengi(k));
+    yazi = yaziRengi(k);
+  }
+  yaz(x, y, 24, true, yazi, s);
 }
 
 // Kullanımdaki bileklikler, sırayla. Döner: adet.
@@ -455,12 +468,17 @@ void tabloCiz(const Canta& canta, uint32_t simdiMs) {
     const int yDeger = s[0] == '\0' ? y + 11 : y;
     const int sorunEn = yaz(sutun[1], y + 26, 18, false, kTuruncu, s);
 
+    // Kutular satırın rengiyle aynı anda değişir. Yaş grubu seçilmeden sınırlar bilinmez:
+    // nabız ve nefeste yalnız "yok" renklenir.
+    DegerDurumlari durum = kazazedeDegerleri(h, simdiMs);
     nabizYazisi(canta, k, simdiMs, s, sizeof s);
-    yaz(sutun[1], yDeger, 24, true, kBeyaz, s);
+    if (!h.turSecildi && s[0] != 'y') durum.nabiz = Durum::Bilinmiyor;
+    tabloDegeri(sutun[1], yDeger, s, durum.nabiz);
     oksijenYazisi(d, s, sizeof s);
-    yaz(sutun[2], yDeger, 24, true, kBeyaz, s);
+    tabloDegeri(sutun[2], yDeger, s, durum.oksijen);
     nefesYazisi(d, s, sizeof s);
-    yaz(sutun[3], yDeger, 24, true, kBeyaz, s);
+    if (!h.turSecildi && s[0] != 'y') durum.solunum = Durum::Bilinmiyor;
+    tabloDegeri(sutun[3], yDeger, s, durum.solunum);
     // Üstte personelin gitme sebebi, altta son bakış.
     const bool simdiBak = kontrolYazisi(canta, e, k, simdiMs, s, sizeof s);
     yaz(kEn - 16, y + 2, 20, simdiBak, simdiBak ? kTuruncu : kBeyaz, s, 2);
@@ -844,6 +862,8 @@ void yeniOlayCiz(const Canta& canta, const EkranSecimi& secim, uint32_t simdiMs)
   kutu(0, 0, kEn, kBaslikBoy, kKoyu);
   geriDugmesi(kBeyaz);
   yaz(kEn / 2, 11, 36, true, kBeyaz, "Yeni olay", 1);
+  yuvarlakKutu(kCikisX, 8, kCikisEn, 48, kZemin);
+  yaz(kCikisX + kCikisEn / 2, 20, 20, true, kBeyaz, "Çıkış", 1);
 
   yaz(kEn / 2, 92, 36, true, kBeyaz, "Emin misiniz?", 1);
   std::snprintf(s, sizeof s, "Bu olayda %d kazazede var.", n);
@@ -860,6 +880,27 @@ void yeniOlayCiz(const Canta& canta, const EkranSecimi& secim, uint32_t simdiMs)
   }
 
   ikiDugme("Vazgeç", "Eski olaylar");
+}
+
+// --- Çıkış ---
+
+void cikisCiz(const EkranSecimi& secim) {
+  kutu(0, 0, kEn, kBaslikBoy, kKoyu);
+  geriDugmesi(kBeyaz);
+  yaz(kEn / 2, 11, 36, true, kBeyaz, "Çıkış", 1);
+
+  yaz(kEn / 2, 92, 36, true, kBeyaz, "Emin misiniz?", 1);
+  yaz(kEn / 2, 152, 28, false, kBeyaz, "Program kapanır, masaüstü açılır.", 1);
+  if (secim.deneme) {
+    yaz(kEn / 2, 206, 24, false, kGri, "Deneme biter. Gerçek kayıtlar değişmez.", 1);
+  } else {
+    yaz(kEn / 2, 206, 24, false, kGri, "Kayıtlar silinmez.", 1);
+    yaz(kEn / 2, 256, 24, true, kTuruncu, "Takip durur: renkler yenilenmez, uyarı gitmez.", 1);
+  }
+
+  yuvarlakKutu(kEvetX, kEvetUst, kEn - 2 * kEvetX, kEvetBoy, renkRengi(Renk::Kirmizi));
+  yaz(kEn / 2, kEvetUst + 23, 28, true, kBeyaz, "Evet, programı kapat", 1);
+  ikiDugme("Vazgeç", "");
 }
 
 // --- Eski olaylar ---
@@ -1069,6 +1110,7 @@ void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uin
   if (secim.sayfa == MerkezSayfasi::Kazazede) kazazedeCiz(canta, secim.kazazede, simdiMs);
   else if (secim.sayfa == MerkezSayfasi::Qr) qrCiz(canta, secim.kazazede, simdiMs);
   else if (secim.sayfa == MerkezSayfasi::YeniOlay) yeniOlayCiz(canta, secim, simdiMs);
+  else if (secim.sayfa == MerkezSayfasi::Cikis) cikisCiz(secim);
   else if (secim.sayfa == MerkezSayfasi::EskiOlaylar) eskiOlaylarCiz(secim);
   else if (secim.sayfa == MerkezSayfasi::EskiTablo) eskiTabloCiz(secim.eskiNo);
   else if (secim.sayfa == MerkezSayfasi::EskiKazazede) eskiKazazedeCiz(secim.eskiNo, secim.kazazede);
@@ -1127,9 +1169,20 @@ void dokunuldu(EkranSecimi& secim, const Canta& canta, int x, int y, uint32_t si
       secim.sayfa = MerkezSayfasi::EskiOlaylar;
     } else if (geri || altta) {
       secim.sayfa = MerkezSayfasi::Tablo;  // vazgeçildi
+    } else if (y < kBaslikBoy && x >= kCikisX && x < kCikisX + kCikisEn) {
+      secim.sayfa = MerkezSayfasi::Cikis;
     } else if (y >= kEvetUst && y < kEvetUst + kEvetBoy && x >= kEvetX &&
                x < kEn - kEvetX) {
       secim.yeniOlay = true;
+    }
+  } else if (secim.sayfa == MerkezSayfasi::Cikis) {
+    if (geri) {
+      secim.sayfa = MerkezSayfasi::YeniOlay;
+    } else if (altta && x < kEn / 2) {
+      secim.sayfa = MerkezSayfasi::Tablo;  // vazgeçildi
+    } else if (y >= kEvetUst && y < kEvetUst + kEvetBoy && x >= kEvetX &&
+               x < kEn - kEvetX) {
+      secim.cikis = true;
     }
   } else if (secim.sayfa == MerkezSayfasi::EskiOlaylar) {
     const int satir = (y - kEskiUst) / kEskiBoy;

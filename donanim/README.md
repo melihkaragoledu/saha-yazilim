@@ -118,6 +118,8 @@ Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
   ("Takip") personel gerekmiyorsa "Sensörler izliyor", gerekiyorsa turuncu yazıyla sebebi
   ("Nefesi durdu"); altında son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
   turuncu yazar (ör. "Bileklik yerinde değil"). Sağ üstte "Yeni olay" düğmesi.
+  Normal dışı değer sarı, kritik değer kırmızı kutudadır: rengi hangi değerin değiştirdiği
+  görünür. Kutu, satırın rengiyle aynı anda değişir.
 - **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), olay
   ve sensörlerin durumu. Nabız, nefes ve oksijen birer satır: solda değer ve durumu (normal,
   yüksek, düşük, kritik; `lib/triyaj`'daki kuralla), sağda son 30 dakikanın grafiği (dakika
@@ -133,6 +135,8 @@ Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
   tabloyu boşaltır. Arşiv yazılamazsa hiçbir şey silinmez, sayfada yazar. Bileklikler
   kazazedelerden çıkarılmış olmalı. "Vazgeç" tabloya döner. Düğmeler birbirinden uzak:
   yanlışlıkla iki kez dokunmak yeni olay başlatmaz.
+- **Çıkış:** "Yeni olay" sayfasının üstündeki düğme. "Evet, programı kapat" denince
+  masaüstü gelir; takip durur, kayıtlar silinmez.
 - **Eski olaylar:** "Yeni olay" sayfasının sağ altındaki düğmeyle açılır. Arşivdeki olaylar,
   en yeni önce: numarası, kazazede sayısı, kaydın süresi ve renkler (pilli saat olmadığı için
   tarih yok). Birine dokununca o olayın tablosu, satıra dokununca o kazazedenin bütün olay

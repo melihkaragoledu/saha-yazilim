@@ -135,6 +135,7 @@ int main() {
         } else {
           dokunuldu(secim, sim->canta(), x, y, sim->simdi());
         }
+        if (secim.cikis) bitti = true;
         if (secim.yeniOlay) {
           secim.yeniOlay = false;
           if (arsiveYaz()) {

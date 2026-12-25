@@ -2,7 +2,7 @@
 //
 // Sayfalar:
 //   - Tablo: kitteki kazazedeler, her biri bir satır: bileklik ve renk, nabız, oksijen,
-//     nefes; personelin gitmesi gerekiyorsa sebebi ("Nefesi durdu"), gerekmiyorsa
+//     nefes (normal dışı değer sarı, kritik değer kırmızı kutuda); personelin gitmesi gerekiyorsa sebebi ("Nefesi durdu"), gerekmiyorsa
 //     "Sensörler izliyor"; son bakıştan beri geçen süre; sensör sorunu varsa altında.
 //     Solda renklere göre sayılar, sıradaki kazazede ("İLK GİDİLECEK": biri kötüleşti ya da
 //     bakılmadı; "SIRADAKİ KONTROL": yalnız sensörüne bakılacak), sürmekte olan ziyaret ve "Olay
@@ -15,7 +15,9 @@
 //     metni). Dakikada bir yenilenir (danışman: dinamik QR).
 //   - Yeni olay: "Emin misiniz?" Yanlışlıkla basılmasın diye "Evet" düğmesi "Yeni olay"
 //     düğmesinden uzakta. Evet denince eski olay arşive yazılır, kit boşalır (main.cpp).
-//     Altta "Eski olaylar" düğmesi.
+//     Altta "Eski olaylar", üstte "Çıkış" düğmesi.
+//   - Çıkış: "Emin misiniz?" Evet denince kayıt yazılır, program kapanır, masaüstü gelir.
+//     Tabloda değil burada: olay yerinde yanlışlıkla basılırsa takip durur.
 //   - Eski olaylar: arşivdeki olaylar, en yeni önce; tarih yok (gerçek saat yok), numara var.
 //     Birine dokununca o olayın tablosu, satıra dokununca o kazazedenin grafikleri açılır.
 //     Yalnız bakılır: dosyalar ve süren olay değişmez. Değerler dakika kayıtlarındandır.
@@ -37,7 +39,7 @@ constexpr int kMerkezBoy = 600;
 constexpr int kDenemeX = 430;
 constexpr int kDenemeEn = 400;
 
-enum class MerkezSayfasi { Tablo, Kazazede, Qr, YeniOlay, EskiOlaylar, EskiTablo, EskiKazazede };
+enum class MerkezSayfasi { Tablo, Kazazede, Qr, YeniOlay, Cikis, EskiOlaylar, EskiTablo, EskiKazazede };
 
 struct EkranSecimi {
   MerkezSayfasi sayfa = MerkezSayfasi::Tablo;
@@ -46,6 +48,7 @@ struct EkranSecimi {
   int eskiYaprak = 0;        // Eski olaylar listesinin kaçıncı yaprağı; 0 = en yeniler
   int eskiNo = 0;            // bakılan eski olayın numarası
   bool yeniOlay = false;     // "Evet" denildi: main eski olayı arşive yazar, kiti boşaltır
+  bool cikis = false;        // çıkış onaylandı: program kapanır
   bool arsivHatasi = false;  // arşiv yazılamadı: yeni olay başlamadı, sayfada yazılır
   bool deneme = false;       // deneme modu (deneme.cpp): ekranda ve QR'da örnek veri yazar
   bool attGeldi = false;     // deneme modu: örnek olay bitti, üst bantta yazar

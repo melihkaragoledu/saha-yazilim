@@ -5,7 +5,7 @@
 // olay olay_001.bin, olay_002.bin... olarak saklanır), ekran (ekran.h).
 //
 // Çalıştırma: ./merkez [normal yazı tipi] [kalın yazı tipi]
-// Yazı tipi verilmezse Raspberry Pi'deki DejaVu yazı tipleri kullanılır. ESC ile çıkılır.
+// Yazı tipi verilmezse Raspberry Pi'deki DejaVu yazı tipleri kullanılır. ESC ile ya da "Çıkış" düğmesiyle çıkılır.
 
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -95,6 +95,7 @@ int main(int argc, char* argv[]) {
       // Dokunmatik ekrana dokunmak da fare tıklaması olarak gelir.
       if (olay.type == SDL_MOUSEBUTTONDOWN) {
         dokunuldu(secim, canta, olay.button.x, olay.button.y, simdi);
+        if (secim.cikis) bitti = true;
         if (secim.yeniOlay) {
           secim.yeniOlay = false;
           yeniOlayBaslat(secim, simdi);

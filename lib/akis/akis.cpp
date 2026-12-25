@@ -54,6 +54,7 @@ void renkFiltrele(Kazazede& k, uint32_t simdiMs) {
   if (!f.var || acilMi(b) || ham.renk == f.kabul.renk) {
     f.var = true;
     f.kabul = ham;
+    f.degerler = degerDurumlari(b);
     f.farkli = false;
     return;
   }
@@ -63,6 +64,7 @@ void renkFiltrele(Kazazede& k, uint32_t simdiMs) {
   }
   if (farkMs(simdiMs, f.farkBasMs) >= kRenkBeklemeMs) {
     f.kabul = ham;
+    f.degerler = degerDurumlari(b);
     f.farkli = false;
   }
 }
@@ -208,6 +210,14 @@ Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs) {
   return f.kabul;
 }
 
+DegerDurumlari kazazedeDegerleri(const Kazazede& k, uint32_t simdiMs) {
+  const Bulgular b = anlikBulgular(k, simdiMs);
+  const RenkFiltresi& f = k.renkFiltresi;
+  // kazazedeKarari ile aynı koşul: renk beklemiyorsa değerlerin durumu da beklemez.
+  if (!f.var || acilMi(b) || triyaj(b).renk == f.kabul.renk) return degerDurumlari(b);
+  return f.degerler;
+}
+
 Ziyaret::Ziyaret(Kazazede& k, uint32_t simdiMs)
     : k_(k), ilk_(!k.olculdu), turSecildi_(k.turSecildi), basMs_(simdiMs), yas_(k.bulgular.yas) {
   ilerle(simdiMs);
@@ -303,6 +313,7 @@ void Ziyaret::bitir(uint32_t simdiMs) {
   k_.renkFiltresi.var = false;
   const Karar karar = kazazedeKarari(k_, simdiMs);
   k_.ziyaretRengi = karar.renk;
+  k_.renkFiltresi.degerler = kazazedeDegerleri(k_, simdiMs);
   k_.renkFiltresi.var = true;
   k_.renkFiltresi.kabul = karar;
   k_.renkFiltresi.farkli = false;
