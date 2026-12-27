@@ -70,20 +70,19 @@ const char* kOrnekOzet =
     "H03, 6 dakikadır\n"
     "\nGİTME SIRASI\n"
     "🔴 KIRMIZI (2)\n"
-    "1. H04\nNefes yok, nabız ?, oksijen ?\n"
-    "2. H02\nNefes 32, nabız 124, oksijen %91\n"
+    "1. H04\nNabız yok, oksijen ölçülemedi\n"
+    "2. H02\nNabız 124, oksijen %91\n"
     "\n⚪ BELİRSİZ (1)\n"
-    "3. H06\nNefes ?, nabız ?, oksijen ?\n"
+    "3. H06\nNabız ölçülemedi, oksijen ölçülemedi\n"
     "\n🟡 SARI (1)\n"
-    "4. H05 çocuk\nNefes 30, nabız 150, oksijen %95\n"
+    "4. H05 çocuk\nNabız 150, oksijen %95\n"
     "\n🟢 YEŞİL (1)\n"
-    "5. H01\nNefes 16, nabız 88, oksijen %98\n";
+    "5. H01\nNabız 88, oksijen %98\n";
 const char* kOrnekKazazede =
     "TRİYAJ-360 · 007-H01\n"
-    "🔴 KIRMIZI · kritik: nefes hızı\n"
+    "🔴 KIRMIZI · kritik: nabız\n"
     "\n"
     "SON DEĞERLER (QR oluştuğu an)\n"
-    "Nefes: 32/dk\n"
     "Nabız: 124/dk\n"
     "Oksijen: %91\n"
     "\n"
@@ -93,11 +92,11 @@ const char* kOrnekKazazede =
     "Takip süresi: 34 dakika\n"
     "\n"
     "DEĞİŞİM (1 dakikalık ortalamalar)\n"
-    "30 dk önce 🟢 nefes 18, nabız 94, oksijen %97\n"
-    "20 dk önce 🟡 nefes 22, nabız 104, oksijen %95\n"
-    "10 dk önce 🟡 nefes 27, nabız 114, oksijen %93\n"
-    "5 dk önce 🟡 nefes 30, nabız 119, oksijen %92\n"
-    "Son dakika 🔴 nefes 32, nabız 124, oksijen %91\n"
+    "30 dk önce 🟢 nabız 94, oksijen %97\n"
+    "20 dk önce 🟡 nabız 104, oksijen %95\n"
+    "10 dk önce 🟡 nabız 114, oksijen %93\n"
+    "5 dk önce 🟡 nabız 119, oksijen %92\n"
+    "Son dakika 🔴 nabız 124, oksijen %91\n"
     "Renk: 24 dk önce SARI, 3 dk önce KIRMIZI oldu\n";
 
 // --- Kol ünitesine gelen mesajlar ve personelin düğmeleri ---
@@ -425,12 +424,12 @@ void sayfalar() {
   bas("Yetişkin");
   e.ekran = Ekran::SensorTak;
   ekranGonder(e);
-  ekranCiz("Ziyaret: sensörleri tak", "Bileklikten ve kanülden (ya da maskeden) okuma gelince ekran "
+  ekranCiz("Ziyaret: cihazları tak", "Bilek ve parmak cihazından okuma gelince ekran "
                                       "kendiliğinden geçer.");
   e.ekran = Ekran::Olcuyor;
   ekranGonder(e);
-  ekranCiz("Ziyaret: ölçülüyor", "Renk için bir sensör değeri eksik (ör. nefes hızı 30 saniyede "
-                                 "gelir). Tekrar ziyarette de bu ekran en az 10 saniye kalır.");
+  ekranCiz("Ziyaret: ölçülüyor", "Renk için bir değer eksik. Öteki değer 30 saniye beklenir, "
+                                 "gelmezse \"ölçülemedi\" sayılır. Tekrar ziyarette de bu ekran en az 10 saniye kalır.");
   e.karar.renk = Renk::Sari;
 
   // Menü ve olay, ziyaret sürerken.
@@ -464,15 +463,13 @@ void sayfalar() {
   e.siraKazazede = 9;
   e.siraRenk = Renk::Mor;
   ekranGonder(e);
-  ekranCiz("Git: mor", "Nefesi de nabzı da durdu: renk mor oldu.");
-  e.sebep = Sebep::NefesDondu;
+  ekranCiz("Git: mor", "15 dakikadır nabız yok: renk mor oldu.");
+  e.sebep = Sebep::NabizDondu;
   e.siraKazazede = 3;
   e.siraRenk = Renk::Kirmizi;
   ekranGonder(e);
-  ekranCiz("Git: nefesi geri geldi", "Son ziyarette nefesi yoktu, şimdi nefes alıyor. Renk "
-                                     "kırmızı kalır; kırmızıya dönen gibi acildir (ziyaret "
-                                     "sürerken gelirse uyarı verir).");
-  e.sebep = Sebep::Kotulesti;
+  ekranCiz("Git: nabzı geri geldi", "Son ziyarette nabzı yoktu, şimdi var. Renk kırmızıysa "
+                                    "acildir (ziyaret sürerken gelirse uyarı verir).");
   e.sebep = Sebep::IlkBakis;
   e.siraKazazede = 1;
   e.siraRenk = Renk::Belirsiz;
@@ -489,14 +486,14 @@ void sayfalar() {
   e.siraKazazede = 2;
   e.siraRenk = Renk::Yesil;
   ekranGonder(e);
-  ekranCiz("Git: sensör", "Bir sensör yerinden çıktı ya da okumuyor.");
+  ekranCiz("Git: cihaz", "Bir cihaz yerinden çıktı ya da okumuyor.");
 
   // Gidilecek kazazede yok.
   e.siraVar = false;
   e.ziyaretKazazede = 1;
   e.karar.renk = Renk::Sari;
   ekranGonder(e);
-  ekranCiz("Bekle", "Son ziyaretin sonucu. Sensörler izliyor; biri kötüleşirse ekran değişir.");
+  ekranCiz("Bekle", "Son ziyaretin sonucu. Cihazlar izliyor; biri kötüleşirse ekran değişir.");
   bas("Bakılmamış var");
   ekranCiz("Bekle: bakılmamış var", "Personel bileklik takılmamış kazazede gördü; çanta bunu "
                                     "kayda yazar. Düğmeye yeniden basılınca kalkar.");
@@ -510,24 +507,25 @@ void sayfalar() {
   bekle(2);
   Degerler d;
   degerGonder(0, d);
-  ekranCiz("Test modu: sensör yok", "Sensörler takılmadı (en uzun durum yazısı).");
+  ekranCiz("Test modu: cihaz yok", "Cihazlar takılmadı (en uzun durum yazısı).");
   bekle(3);
   d.renk = Renk::Yesil;
   d.nabiz = 90;
   d.spo2 = 98;
-  d.nefesHizi = 16;
-  d.nefesAliyor = Cevap::Evet;
+  d.nabizVar = Cevap::Evet;
   d.bileklik = SensorDurumu::Gecerli;
-  d.solunum = SensorDurumu::Gecerli;
+  d.parmak = SensorDurumu::Gecerli;
   degerGonder(0, d);
   bas("Sıfırla");
   bekle(23);
   d.renk = Renk::Kirmizi;
-  d.nefesAliyor = Cevap::Hayir;
+  d.nabizVar = Cevap::Hayir;
+  d.nabiz = -1;
+  d.spo2 = -1;
   degerGonder(0, d);
   bekle(17);
-  ekranCiz("Test modu: renk değişti", "Sensörler takıldı, \"Sıfırla\"ya basıldı. Mankenin "
-                                      "nefesi durduruldu: renk 23. saniyede kırmızı oldu.");
+  ekranCiz("Test modu: renk değişti", "Cihazlar takıldı, \"Sıfırla\"ya basıldı. Mankenin "
+                                      "nabzı durduruldu: renk 23. saniyede kırmızı oldu.");
   bas("Kapat");
 
   // ATT geldi: QR.

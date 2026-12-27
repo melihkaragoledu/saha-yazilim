@@ -4,28 +4,32 @@
 
 namespace {
 
-// Son ziyaret biterken ya da sonra nefes vardı, şimdi yok.
-bool nefesDurdu(const Kazazede& k, uint32_t simdiMs) {
-  if (!k.nefesVardi || !yerinde(k.solunum.durum(simdiMs))) return false;
-  return k.solunum.nefesAliyor() == Cevap::Hayir;
-}
-
 // Son ziyaret biterken ya da sonra nabız vardı, şimdi yok.
-bool nabizDurdu(const Kazazede& k, uint32_t simdiMs) {
-  if (!k.nabizVardi || !yerinde(k.bileklik.durum(simdiMs))) return false;
-  return k.bileklik.nabizVar(simdiMs) == Cevap::Hayir;
+bool nabizDurdu(const Kazazede& k, const Bulgular& b) {
+  return k.nabizVardi && b.nabizVar == Cevap::Hayir;
 }
 
-// Son ziyaret biterken nefes yoktu, şimdi nefes alıyor.
-bool nefesGeriGeldi(const Kazazede& k, uint32_t simdiMs) {
-  if (!k.ziyaretteNefesYok || !yerinde(k.solunum.durum(simdiMs))) return false;
-  return k.solunum.nefesAliyor() == Cevap::Evet;
+// Son ziyaret biterken nabız yoktu, şimdi var.
+bool nabizGeriGeldi(const Kazazede& k, const Bulgular& b) {
+  return k.ziyaretteNabizYok && b.nabizVar == Cevap::Evet;
 }
 
 bool sensorSorunu(const Kazazede& k, Renk renk, uint32_t simdiMs) {
-  if (!yerinde(k.bileklik.durum(simdiMs)) || !yerinde(k.solunum.durum(simdiMs))) return true;
-  // Sensörler takılı ama biri uzun süredir ölçemiyor.
-  return renk == Renk::Belirsiz && farkMs(simdiMs, k.sonZiyaretMs) >= kBelirsizMs;
+  const bool sureDoldu = farkMs(simdiMs, k.sonZiyaretMs) >= kBelirsizMs;
+  if (renk == Renk::Belirsiz && sureDoldu) return true;
+  if (bilekOlcmuyor(k, simdiMs) && !k.bilekSorunuGoruldu) {
+    if (!yerinde(bilekDurumu(k, simdiMs)) || sureDoldu) return true;
+  }
+  if (parmakOlcmuyor(k, simdiMs) && !k.parmakSorunuGoruldu) {
+    if (!yerinde(k.parmak.durum(simdiMs)) || sureDoldu) return true;
+  }
+  return false;
+}
+
+// Bilinen değerler normal; renk yalnız öteki ölçülemediği için sarı.
+bool eksiktenSari(const Bulgular& b) {
+  const DegerDurumlari d = degerDurumlari(b);
+  return triyaj(b).renk == Renk::Sari && d.nabiz != Durum::Anormal && d.oksijen != Durum::Anormal;
 }
 
 // a, b'den önce mi gelir?
@@ -52,12 +56,11 @@ bool yerinde(SensorDurumu d) {
 }
 
 bool kullanimda(const Kazazede& k, uint32_t simdiMs) {
-  return k.olculdu || yerinde(k.bileklik.durum(simdiMs)) || yerinde(k.solunum.durum(simdiMs));
+  return k.olculdu || k.turSecildi || yerinde(k.bileklik.durum(simdiMs)) || yerinde(k.parmak.durum(simdiMs));
 }
 
 bool kotulesti(Renk simdi, Renk onceki) {
   if (simdi == Renk::Kirmizi) return onceki != Renk::Kirmizi;
-  if (simdi == Renk::Mor) return onceki != Renk::Mor;
   return simdi == Renk::Sari && onceki == Renk::Yesil;
 }
 
@@ -72,23 +75,22 @@ int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint
       continue;
     }
     const Karar karar = kazazedeKarari(k, simdiMs);
+    const Bulgular b = anlikBulgular(k, simdiMs);
     SiraOgesi o;
     o.kazazede = i;
     o.renk = karar.renk;
     if (!k.olculdu) {
       o.sebep = Sebep::IlkBakis;
-    } else if ((karar.renk == Renk::Kirmizi || karar.renk == Renk::Mor) && nefesDurdu(k, simdiMs)) {
-      o.sebep = Sebep::NefesDurdu;
-    } else if ((karar.renk == Renk::Kirmizi || karar.renk == Renk::Mor) && nabizDurdu(k, simdiMs)) {
+    } else if (nabizDurdu(k, b)) {
       o.sebep = Sebep::NabizDurdu;
-    } else if (kotulesti(karar.renk, k.ziyaretRengi)) {
+    } else if (kotulesti(karar.renk, k.ziyaretRengi) && !eksiktenSari(b)) {
       o.sebep = Sebep::Kotulesti;
-    } else if (nefesGeriGeldi(k, simdiMs)) {
-      o.sebep = Sebep::NefesDondu;
+    } else if (nabizGeriGeldi(k, b)) {
+      o.sebep = Sebep::NabizDondu;
     } else if (sensorSorunu(k, karar.renk, simdiMs)) {
       o.sebep = Sebep::Sensor;
     } else {
-      continue;  // gitmeye gerek yok, sensörler izliyor
+      continue;  // gitmeye gerek yok, cihazlar izliyor
     }
     sira[n++] = o;
   }

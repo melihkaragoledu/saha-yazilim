@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "kayit.h"
 #include "kol.h"  // qrResmiYap, kQrYenilemeMs, kQrKapanmaMs: personel bilekliğindeki QR ile aynı
@@ -79,6 +80,8 @@ int eskiSatirAdet = 0;
 Kazazede eskiKit[kKitBoyu];  // en son okunan eski olay
 uint32_t eskiSonMs = 0;      // o olayın bilinen son dakikası
 
+const char* kOlculemedi = "ölçülemedi";
+
 const Renk kRenkler[5] = {Renk::Kirmizi, Renk::Sari, Renk::Yesil, Renk::Mor, Renk::Belirsiz};
 
 SDL_Color renkRengi(Renk k) {
@@ -114,22 +117,18 @@ const char* yasAdi(Yas y) {
 
 const char* adimAdi(Adim a) {
   switch (a) {
-    case Adim::Solunum: return "nefes";
-    case Adim::SolunumHizi: return "nefes hızı";
-    case Adim::SolunumDuzeni: return "nefes düzeni";
     case Adim::Dolasim: return "nabız";
     case Adim::Oksijen: return "oksijen";
     default: return "-";
   }
 }
 
-// Sensör kontrolü siradakiKutusu'nda yazılır.
+// Cihaz kontrolü siradakiKutusu'nda yazılır.
 const char* sebepAdi(Sebep s) {
   switch (s) {
-    case Sebep::NefesDurdu: return "nefesi durdu";
     case Sebep::NabizDurdu: return "nabzı durdu";
     case Sebep::Kotulesti: return "rengi değişti";
-    case Sebep::NefesDondu: return "nefesi geri geldi";
+    case Sebep::NabizDondu: return "nabzı geri geldi";
     case Sebep::IlkBakis: return "ilk bakış yapılmadı";
     default: return "yeni kazazede";
   }
@@ -146,6 +145,8 @@ const char* sensorAdi(SensorDurumu d) {
   }
 }
 
+// Cihaz takılıydı, çıktı ya da sustu.
+bool cikti(SensorDurumu d) { return d == SensorDurumu::TemasYok || d == SensorDurumu::Kayip; }
 bool sorunVar(SensorDurumu d) { return d != SensorDurumu::Okuyor && d != SensorDurumu::Gecerli; }
 
 void kutu(int x, int y, int en, int boy, SDL_Color c) {
@@ -227,12 +228,13 @@ int yaz(int x, int y, int boy, bool kalin, SDL_Color c, const char* s, int hiza 
 // Tablodaki bir değer: kritikse kırmızı, normal dışıysa sarı kutuda; değilse düz beyaz yazı.
 void tabloDegeri(int x, int y, const char* s, Durum durum) {
   SDL_Color yazi = kBeyaz;
-  if (s[0] != '-' && (durum == Durum::Kritik || durum == Durum::Anormal)) {
+  if (durum == Durum::Kritik || durum == Durum::Anormal) {
     const Renk k = durum == Durum::Kritik ? Renk::Kirmizi : Renk::Sari;
     yuvarlakKutu(x - 8, y - 1, 84, 31, renkRengi(k));
     yazi = yaziRengi(k);
   }
-  yaz(x, y, 24, true, yazi, s);
+  if (std::strcmp(s, kOlculemedi) == 0) yaz(x, y + 4, 18, true, kTuruncu, s);
+  else yaz(x, y, 24, true, yazi, s);
 }
 
 // Kullanımdaki bileklikler, sırayla. Döner: adet.
@@ -247,22 +249,55 @@ int kullanilanlar(const Canta& canta, uint32_t simdiMs, int liste[kKitBoyu]) {
   return n;
 }
 
-void nabizYazisi(const Canta& canta, int k, uint32_t simdiMs, char* s, int boyut) {
-  const int nabiz = canta.kit()[k].bileklik.nabiz(simdiMs);
-  if (nabiz > 0) std::snprintf(s, boyut, "%d", nabiz);
-  else if (canta.kit()[k].bileklik.nabizVar(simdiMs) == Cevap::Hayir) std::snprintf(s, boyut, "yok");
-  else std::snprintf(s, boyut, "-");
+// Gelmeyen değer: ilk bakış bitene kadar "-" (ölçülüyor), sonra "ölçülemedi".
+void nabizYazisi(const Kazazede& h, const Degerler& d, char* s, int boyut) {
+  if (d.nabizVar == Cevap::Hayir) std::snprintf(s, boyut, "yok");
+  else if (d.nabiz > 0) std::snprintf(s, boyut, "%d", d.nabiz);
+  else std::snprintf(s, boyut, "%s", h.olculdu || cikti(d.bileklik) ? kOlculemedi : "-");
 }
 
-void nefesYazisi(const Degerler& d, char* s, int boyut) {
-  if (d.nefesAliyor == Cevap::Hayir) std::snprintf(s, boyut, "yok");
-  else if (d.nefesHizi > 0) std::snprintf(s, boyut, "%d", d.nefesHizi);
-  else std::snprintf(s, boyut, "-");
-}
-
-void oksijenYazisi(const Degerler& d, char* s, int boyut) {
+void oksijenYazisi(const Kazazede& h, const Degerler& d, char* s, int boyut) {
   if (d.spo2 > 0) std::snprintf(s, boyut, "%%%d", d.spo2);
-  else std::snprintf(s, boyut, "-");
+  else std::snprintf(s, boyut, "%s", h.olculdu || cikti(d.parmak) ? kOlculemedi : "-");
+}
+
+const char* kesilmeYazisi(Kesilme k) {
+  if (k == Kesilme::Aniden) return "aniden kesildi";
+  if (k == Kesilme::Azalarak) return "azalarak kesildi";
+  return "";
+}
+
+// Değerlerin altındaki uyarı: hangi cihaz kontrol edilmeli, değer nasıl kesildi. Yoksa boş.
+void uyariYazisi(const Kazazede& h, const Degerler& d, char* s, int boyut) {
+  const bool bilek = sorunVar(d.bileklik);
+  const bool parmak = sorunVar(d.parmak);
+  const Kesilme nabiz = h.nabizIzi.kesilme;
+  const Kesilme oksijen = h.oksijenIzi.kesilme;
+  Kesilme kesilme = Kesilme::Yok;
+  const char* ad = "";
+  if (d.nabizVar == Cevap::Hayir) {
+    ad = "Nabız";
+    kesilme = nabiz;
+    if (kesilme == Kesilme::Yok) ad = "";
+  } else if (d.bileklik == SensorDurumu::Kararsiz || d.parmak == SensorDurumu::Kararsiz) {
+    ad = "Kazazede kıpırdıyor";
+  } else if (bilek && parmak) {
+    ad = "Cihazları kontrol et";
+    kesilme = nabiz;
+  } else if (bilek) {
+    ad = "Bilek cihazını kontrol et";
+    kesilme = nabiz;
+  } else if (parmak) {
+    ad = "Parmak cihazını kontrol et";
+    kesilme = oksijen;
+  }
+  if (h.olculdu && h.parmakSorunuGoruldu && parmak && !bilek && d.nabizVar == Cevap::Evet) {
+    ad = "Parmak cihazı takılamadı";  // personel gördü
+    kesilme = Kesilme::Yok;
+  }
+  const char* ara = "";
+  if (kesilme != Kesilme::Yok) ara = d.nabizVar == Cevap::Hayir ? " " : " · ";
+  std::snprintf(s, boyut, "%s%s%s", ad, ara, kesilmeYazisi(kesilme));
 }
 
 // Son bakıştan beri geçen dakika; hiç bakılmadıysa -1.
@@ -271,8 +306,8 @@ int sonBakisDk(const Kazazede& h, uint32_t simdiMs) {
   return farkMs(simdiMs, h.sonZiyaretMs) / 60000;
 }
 
-// Tablonun son sütunu: personel bu kazazedeye neden gitmeli (ör. "Nefesi durdu"). Sebep yoksa
-// "Sensörler izliyor": üç değer sürekli ölçülür, gitmeye gerek yok.
+// Tablonun son sütunu: personel bu kazazedeye neden gitmeli (ör. "Nabzı durdu"). Sebep yoksa
+// "Cihazlar izliyor": iki değer sürekli ölçülür, gitmeye gerek yok.
 // Döner: şimdi bakılmalı mı.
 bool kontrolYazisi(const Canta& canta, const EkranBilgisi& e, int k, uint32_t simdiMs, char* s,
                    int boyut) {
@@ -285,16 +320,15 @@ bool kontrolYazisi(const Canta& canta, const EkranBilgisi& e, int k, uint32_t si
   const bool simdi = siraHazirla(&h, 1, false, simdiMs, sira) > 0;  // yalnız bu kazazede
   if (simdi && e.siraVar) {
     switch (sira[0].sebep) {
-      case Sebep::NefesDurdu: std::snprintf(s, boyut, "Nefesi durdu"); break;
       case Sebep::NabizDurdu: std::snprintf(s, boyut, "Nabzı durdu"); break;
       case Sebep::Kotulesti: std::snprintf(s, boyut, "Rengi değişti"); break;
-      case Sebep::NefesDondu: std::snprintf(s, boyut, "Nefesi geri geldi"); break;
+      case Sebep::NabizDondu: std::snprintf(s, boyut, "Nabzı geri geldi"); break;
       case Sebep::IlkBakis: std::snprintf(s, boyut, "İlk bakış · şimdi"); break;
-      default: std::snprintf(s, boyut, "Sensöre bak"); break;
+      default: std::snprintf(s, boyut, "Cihaza bak"); break;
     }
     return true;
   }
-  std::snprintf(s, boyut, "Sensörler izliyor");
+  std::snprintf(s, boyut, "Cihazlar izliyor");
   return false;
 }
 
@@ -316,9 +350,9 @@ bool hepsineBakildi(const Canta& canta, const int liste[], int n, uint32_t simdi
 
 // Sol taraftaki kutu: personel şimdi kime gitmeli? Üç hali var:
 //   - Biri kötüleşti ya da ona hiç bakılmadı: "İLK GİDİLECEK", kazazedenin renginde büyük kutu.
-//   - Yalnız sensör kontrolü gerekiyor: "SIRADAKİ KONTROL", koyu kutu. Yeşil biri
+//   - Yalnız cihaz kontrolü gerekiyor: "SIRADAKİ KONTROL", koyu kutu. Yeşil biri
 //     kırmızılardan önce gidilecek sanılmasın diye kırmızılara bakıldığı da yazar.
-//   - Şu an gidilecek kimse yok: kaç kazazedeye bakıldığı, sensörlerin izlediği.
+//   - Şu an gidilecek kimse yok: kaç kazazedeye bakıldığı, cihazların izlediği.
 void siradakiKutusu(const Canta& canta, const EkranBilgisi& e, const int liste[], int n,
                     uint32_t simdiMs) {
   char s[48];
@@ -334,7 +368,7 @@ void siradakiKutusu(const Canta& canta, const EkranBilgisi& e, const int liste[]
       yaz(orta, 324, 18, true, kYesilYazi, s, 1);
     }
     if (n > 0) {
-      yaz(orta, 358, 18, false, kBeyaz, "Sensörler izliyor, biri", 1);
+      yaz(orta, 358, 18, false, kBeyaz, "Cihazlar izliyor, biri", 1);
       yaz(orta, 384, 18, false, kBeyaz, "kötüleşirse burada yazar", 1);
     }
     return;
@@ -347,7 +381,7 @@ void siradakiKutusu(const Canta& canta, const EkranBilgisi& e, const int liste[]
     yuvarlakKutu(orta - 50, 323, 100, 38, renkRengi(k));
     std::snprintf(s, sizeof s, "H%02d", e.siraKazazede + 1);
     yaz(orta, 325, 28, true, yaziRengi(k), s, 1);
-    yaz(orta, 366, 18, false, kBeyaz, "sensörlerini kontrol et", 1);
+    yaz(orta, 366, 18, false, kBeyaz, "cihazlarını kontrol et", 1);
     if (k != Renk::Kirmizi && hepsineBakildi(canta, liste, n, simdiMs, true)) {
       yaz(orta, 391, 18, true, kYesilYazi, "✓ Kırmızılara bakıldı", 1);
     }
@@ -426,11 +460,10 @@ void tabloCiz(const Canta& canta, uint32_t simdiMs) {
   solTarafCiz(canta, liste, n, simdiMs);
 
   // Tablonun başlıkları; sütunların sol kenarı.
-  const int sutun[4] = {kSolEn + 8, 490, 590, 700};
+  const int sutun[3] = {kSolEn + 8, 490, 630};
   yaz(sutun[0], 70, 18, false, kGri, "Bileklik");
   yaz(sutun[1], 70, 18, false, kGri, "Nabız");
   yaz(sutun[2], 70, 18, false, kGri, "Oksijen");
-  yaz(sutun[3], 70, 18, false, kGri, "Nefes");
   yaz(kEn - 16, 70, 18, false, kGri, "Takip", 2);
 
   if (n == 0) {
@@ -453,50 +486,35 @@ void tabloCiz(const Canta& canta, uint32_t simdiMs) {
     yaz(sutun[0] + 8, y + 8, 28, true, yaziRengi(d.renk), s);
     yaz(sutun[0] + 170, y + 14, 18, false, yaziRengi(d.renk), renkAdi(d.renk), 2);
 
-    // Sensör sorunu varsa değerlerin altında yazar; değerler biraz yukarı kayar.
-    if (sorunVar(d.bileklik) && d.bileklik == d.solunum) {
-      std::snprintf(s, sizeof s, "Bileklik ve kanül/maske %s", sensorAdi(d.bileklik));
-    } else if (sorunVar(d.bileklik) && sorunVar(d.solunum)) {
-      std::snprintf(s, sizeof s, "Bileklik %s, kanül/maske %s", sensorAdi(d.bileklik), sensorAdi(d.solunum));
-    } else if (sorunVar(d.bileklik)) {
-      std::snprintf(s, sizeof s, "Bileklik %s", sensorAdi(d.bileklik));
-    } else if (sorunVar(d.solunum)) {
-      std::snprintf(s, sizeof s, "Kanül/maske %s", sensorAdi(d.solunum));
-    } else {
-      s[0] = '\0';
-    }
+    // Uyarı varsa değerlerin altında yazar; değerler biraz yukarı kayar.
+    uyariYazisi(h, d, s, sizeof s);
     const int yDeger = s[0] == '\0' ? y + 11 : y;
-    const int sorunEn = yaz(sutun[1], y + 26, 18, false, kTuruncu, s);
+    const int uyariEn = yaz(sutun[1], y + 26, 18, false, kTuruncu, s);
 
-    // Kutular satırın rengiyle aynı anda değişir. Yaş grubu seçilmeden sınırlar bilinmez:
-    // nabız ve nefeste yalnız "yok" renklenir.
-    DegerDurumlari durum = kazazedeDegerleri(h, simdiMs);
-    nabizYazisi(canta, k, simdiMs, s, sizeof s);
-    if (!h.turSecildi && s[0] != 'y') durum.nabiz = Durum::Bilinmiyor;
+    // Yaş grubu seçilmeden nabzın sınırları bilinmez: yalnız "yok" renklenir.
+    DegerDurumlari durum = degerDurumlari(anlikBulgular(h, simdiMs));
+    if (!h.turSecildi && d.nabizVar != Cevap::Hayir) durum.nabiz = Durum::Bilinmiyor;
+    nabizYazisi(h, d, s, sizeof s);
     tabloDegeri(sutun[1], yDeger, s, durum.nabiz);
-    oksijenYazisi(d, s, sizeof s);
+    oksijenYazisi(h, d, s, sizeof s);
     tabloDegeri(sutun[2], yDeger, s, durum.oksijen);
-    nefesYazisi(d, s, sizeof s);
-    if (!h.turSecildi && s[0] != 'y') durum.solunum = Durum::Bilinmiyor;
-    tabloDegeri(sutun[3], yDeger, s, durum.solunum);
     // Üstte personelin gitme sebebi, altta son bakış.
     const bool simdiBak = kontrolYazisi(canta, e, k, simdiMs, s, sizeof s);
     yaz(kEn - 16, y + 2, 20, simdiBak, simdiBak ? kTuruncu : kBeyaz, s, 2);
     const int dk = sonBakisDk(h, simdiMs);
     if (dk < 0) std::snprintf(s, sizeof s, "hiç bakılmadı");
     else std::snprintf(s, sizeof s, "son bakış %d dk", dk);
-    // İki sensörün sorunu farklıysa yazısı uzundur: son bakış yazılmaz, üst üste binmesin.
-    if (sorunEn < 340) yaz(kEn - 16, y + 26, 18, false, kGri, s, 2);
+    if (uyariEn < 380)  // uzun uyarıyla üst üste binmesin
+      yaz(kEn - 16, y + 26, 18, false, kGri, s, 2);
     kutu(kSolEn, y + kSatirBoy - 1, kEn - kSolEn, 1, kKoyu);
   }
 }
 
 // --- Kazazede ---
 
-// Kayıttaki bir dakikanın grafikte gösterilen değeri: 0 nabız, 1 nefes, 2 oksijen.
+// Kayıttaki bir dakikanın grafikte gösterilen değeri: 0 nabız, 1 oksijen.
 int grafikDegeri(const DakikaKaydi& d, int hangisi) {
   if (hangisi == 0) return d.nabizYok ? 0 : d.nabiz;
-  if (hangisi == 1) return d.nefesYok ? 0 : d.nefes;
   return d.spo2;
 }
 
@@ -573,7 +591,7 @@ void grafikCiz(const Kazazede& h, uint32_t simdiMs, int y0, int y1, const Grafik
     // Önce hepsi kırmızı, üstüne sarı, onun üstüne yeşil. Oksijenin üst sınırı yok.
     int sariUst = y0;
     int yesilUst = y0;
-    if (g.hangisi != 2) {
+    if (g.hangisi != 1) {
       sariUst = grafikY(g.sinir.kritikUst, alt, ust, y0, y1);
       yesilUst = grafikY(g.sinir.normalUst, alt, ust, y0, y1);
     }
@@ -646,8 +664,8 @@ void aralikYazisi(const Kazazede& h, uint32_t simdiMs, const Grafik& g, char* s,
 }
 
 // Bir değerin satırı: solda adı, kendisi ve durumu, sağda grafiği.
-constexpr int kDegerBoy = 106;
-constexpr int kDegerAra = 111;  // iki satırın üstleri arası
+constexpr int kDegerBoy = 160;
+constexpr int kDegerAra = 166;  // iki satırın üstleri arası
 void degerSatiri(const Kazazede& h, uint32_t simdiMs, int y, const char* ad, const char* deger,
                  const char* birim, const char* altYazi, const Grafik& g) {
   char s[32];
@@ -655,9 +673,13 @@ void degerSatiri(const Kazazede& h, uint32_t simdiMs, int y, const char* ad, con
   yaz(24, y + 5, 20, true, kBeyaz, ad);
   aralikYazisi(h, simdiMs, g, s, sizeof s);
   yaz(312, y + 7, 18, false, kGri, s, 2);
-  const int en = yaz(24, y + 26, 44, true, kBeyaz, deger);
-  if (deger[0] >= '0' && deger[0] <= '9') yaz(24 + en + 8, y + 51, 18, false, kGri, birim);
-  yaz(24, y + 79, 18, false, kGri, altYazi);
+  if (std::strcmp(deger, kOlculemedi) == 0) {
+    yaz(24, y + 58, 28, true, kTuruncu, deger);
+  } else {
+    const int en = yaz(24, y + 46, 44, true, kBeyaz, deger);
+    if (deger[0] >= '0' && deger[0] <= '9') yaz(24 + en + 8, y + 71, 18, false, kGri, birim);
+  }
+  yaz(24, y + 124, 18, false, kGri, altYazi);
   grafikCiz(h, simdiMs, y + 6, y + kDegerBoy - 6, g);
 }
 
@@ -717,17 +739,23 @@ void kazazedeCiz(const Canta& canta, int k, uint32_t simdiMs) {
   // Rengin sebebi.
   switch (d.renk) {
     case Renk::Kirmizi:
-      if (d.nefesAliyor == Cevap::Hayir) std::snprintf(s, sizeof s, "Nefes yok");
+      if (d.nabizVar == Cevap::Hayir) std::snprintf(s, sizeof s, "Nabız yok");
       else std::snprintf(s, sizeof s, "Kritik: %s", adimAdi(karar.adim));
       break;
-    case Renk::Sari: std::snprintf(s, sizeof s, "Normal değil: %s", adimAdi(karar.adim)); break;
-    case Renk::Yesil: std::snprintf(s, sizeof s, "Üç değer normal"); break;
-    case Renk::Mor: std::snprintf(s, sizeof s, "Yaşam belirtisi yok"); break;
-    default: std::snprintf(s, sizeof s, "Eksik: %s", adimAdi(karar.adim)); break;
+    case Renk::Sari:
+      if (durum.nabiz == Durum::Anormal || durum.oksijen == Durum::Anormal) {
+        std::snprintf(s, sizeof s, "Normal değil: %s", adimAdi(karar.adim));
+      } else {
+        std::snprintf(s, sizeof s, "Ölçülemedi: %s", adimAdi(karar.adim));
+      }
+      break;
+    case Renk::Yesil: std::snprintf(s, sizeof s, "İki değer normal"); break;
+    case Renk::Mor: std::snprintf(s, sizeof s, "Yaşam belirtisi alınamadı"); break;
+    default: std::snprintf(s, sizeof s, h.olculdu || (cikti(d.bileklik) && cikti(d.parmak)) ? "Cihazları kontrol et" : "Ölçülüyor"); break;
   }
   yaz(20, 70, 24, true, kBeyaz, s);
-  std::snprintf(s, sizeof s, "Bileklik %s · kanül/maske %s", sensorAdi(d.bileklik), sensorAdi(d.solunum));
-  yaz(kEn - 20, 74, 18, false, (sorunVar(d.bileklik) || sorunVar(d.solunum)) ? kTuruncu : kGri, s, 2);
+  std::snprintf(s, sizeof s, "Bilek %s · parmak %s", sensorAdi(d.bileklik), sensorAdi(d.parmak));
+  yaz(kEn - 20, 74, 18, false, (sorunVar(d.bileklik) || sorunVar(d.parmak)) ? kTuruncu : kGri, s, 2);
 
   const char* oykuler[kOykuSayisi] = {"düşme", "kafa çarpması", "bayılma", "enkaz altında kalma",
                                       "yanık"};
@@ -741,52 +769,44 @@ void kazazedeCiz(const Canta& canta, int k, uint32_t simdiMs) {
   if (!oykuVarMi) std::snprintf(s + yer, sizeof s - yer, " işaretlenmedi");
   yaz(20, 98, 18, false, kGri, s);
 
-  // Üç değer. Sınırlar ve etiketler renk kuralınınkiler (lib/triyaj); yaş seçilmediyse
-  // sınırlar gösterilmez.
+  // İki değer. Sınırlar ve etiketler renk kuralınınkiler (lib/triyaj); yaş seçilmediyse
+  // nabzın sınırları gösterilmez. Değer kesildiyse altında nasıl kesildiği yazar.
   const Esikler e;
   const Aralik& nabizSiniri = nabizAraligi(b.yas, e);
-  const Aralik& nefesSiniri = solunumAraligi(b.yas, e);
   const int etiketX = 312;
 
   const int y1 = 124;
-  nabizYazisi(canta, k, simdiMs, s, sizeof s);
+  nabizYazisi(h, d, s, sizeof s);
   std::snprintf(altYazi, sizeof altYazi, "normal %d-%d", nabizSiniri.normalAlt, nabizSiniri.normalUst);
   if (!h.turSecildi) std::snprintf(altYazi, sizeof altYazi, "yaş grubu seçilmedi");
+  if (h.nabizIzi.kesilme != Kesilme::Yok) {
+    std::snprintf(altYazi, sizeof altYazi, "%s", kesilmeYazisi(h.nabizIzi.kesilme));
+  }
   degerSatiri(h, simdiMs, y1, "Nabız", s, "/dk", altYazi,
               {0, 40, 140, 10, h.turSecildi, nabizSiniri});
-  if (s[0] != '-' && (h.turSecildi || s[0] == 'y')) {
-    durumEtiketi(etiketX, y1 + 34, durum.nabiz, d.nabiz, nabizSiniri);
+  if (h.turSecildi || d.nabizVar == Cevap::Hayir) {
+    durumEtiketi(etiketX, y1 + 50, durum.nabiz, d.nabiz, nabizSiniri);
   }
 
   const int y2 = y1 + kDegerAra;
-  nefesYazisi(d, s, sizeof s);
-  std::snprintf(altYazi, sizeof altYazi, "normal %d-%d", nefesSiniri.normalAlt, nefesSiniri.normalUst);
-  if (!h.turSecildi) std::snprintf(altYazi, sizeof altYazi, "yaş grubu seçilmedi");
-  // Sayısı normal olsa da kritik sayılan iki hâl.
-  if (b.nefesDuzensiz && b.yas != Yas::Yetiskin) std::snprintf(altYazi, sizeof altYazi, "nefes düzensiz");
-  if (b.nefesDurdu && s[0] != 'y') std::snprintf(altYazi, sizeof altYazi, "nefes bir kez durdu");
-  degerSatiri(h, simdiMs, y2, "Nefes", s, "/dk", altYazi,
-              {1, 5, 35, 5, h.turSecildi, nefesSiniri});
-  if (s[0] != '-' && (h.turSecildi || s[0] == 'y')) {
-    durumEtiketi(etiketX, y2 + 34, durum.solunum, d.nefesHizi, nefesSiniri);
-  }
-
-  const int y3 = y2 + kDegerAra;
-  oksijenYazisi(d, s, sizeof s);
+  oksijenYazisi(h, d, s, sizeof s);
   std::snprintf(altYazi, sizeof altYazi, "normal %%%d ve üstü", e.oksijen.normalAlt);
-  degerSatiri(h, simdiMs, y3, "Oksijen", s, "", altYazi, {2, 80, 100, 10, true, e.oksijen});
-  if (d.spo2 > 0) durumEtiketi(etiketX, y3 + 34, durum.oksijen, d.spo2, e.oksijen);
+  if (h.oksijenIzi.kesilme != Kesilme::Yok) {
+    std::snprintf(altYazi, sizeof altYazi, "%s", kesilmeYazisi(h.oksijenIzi.kesilme));
+  }
+  degerSatiri(h, simdiMs, y2, "Oksijen", s, "", altYazi, {1, 80, 100, 10, true, e.oksijen});
+  if (d.spo2 > 0) durumEtiketi(etiketX, y2 + 50, durum.oksijen, d.spo2, e.oksijen);
 
-  grafikAltiCiz(h, simdiMs, y3 + kDegerAra, kGrafikDakika, "şimdi");
+  grafikAltiCiz(h, simdiMs, y2 + kDegerAra, kGrafikDakika, "şimdi");
 
-  // En alt: yaş, son bakış, nefesin durup durmadığı ve QR düğmesi.
+  // En alt: yaş, son bakış, nabzın durup durmadığı ve QR düğmesi.
   yuvarlakKutu(8, kAltDugmeUst, kQrDugmeX - 16, kAltDugmeBoy, kGrafikZemini);
   bilgi(24, "Yaş grubu", h.turSecildi ? yasAdi(h.bulgular.yas) : "-");
   const int dk = sonBakisDk(h, simdiMs);
   if (dk < 0) std::snprintf(s, sizeof s, "yok");
   else std::snprintf(s, sizeof s, "%d dk önce", dk);
   bilgi(240, "Son bakış", s);
-  bilgi(480, "Nefesi durdu mu", b.nefesDurdu ? "evet" : "hayır");
+  bilgi(480, "Nabzı durdu mu", h.nabizDurduGoruldu ? "evet" : "hayır");
   yuvarlakKutu(kQrDugmeX, kAltDugmeUst, kEn - 8 - kQrDugmeX, kAltDugmeBoy, kKoyu);
   yaz((kQrDugmeX + kEn - 8) / 2, kAltDugmeUst + 24, 28, true, kBeyaz, "ATT için QR", 1);
 }
@@ -987,13 +1007,13 @@ void eskiOlaylarCiz(const EkranSecimi& secim) {
   }
 }
 
-// Bir dakikanın değeri (grafikDegeri) yazı olarak: "88", "yok" ya da "-".
+// Bir dakikanın değeri (grafikDegeri) yazı olarak: "88", "yok" ya da "ölçülemedi".
 void dakikaYazisi(const Kazazede& h, int hangisi, char* s, int boyut) {
   const int son = sonDakika(h);
   const int v = son >= 0 ? grafikDegeri(h.gecmis.kayit(son), hangisi) : -1;
-  if (v < 0) std::snprintf(s, boyut, "-");
+  if (v < 0) std::snprintf(s, boyut, "%s", kOlculemedi);
   else if (v == 0) std::snprintf(s, boyut, "yok");
-  else std::snprintf(s, boyut, hangisi == 2 ? "%%%d" : "%d", v);
+  else std::snprintf(s, boyut, hangisi == 1 ? "%%%d" : "%d", v);
 }
 
 void eskiBaslikCiz(int no, SDL_Color zemin, SDL_Color yazi) {
@@ -1027,9 +1047,9 @@ void eskiTabloCiz(int no) {
   yaz(kSolEn / 2, 376, 18, false, kGri, s, 1);
   yaz(kSolEn / 2, 440, 18, false, kGri, "Grafik için satıra dokun", 1);
 
-  const int sutun[5] = {kSolEn + 8, 510, 630, 760, kEn - 16};
-  const char* adlar[5] = {"Bileklik", "Nabız", "Oksijen", "Nefes", "Yaş"};
-  for (int i = 0; i < 5; ++i) yaz(sutun[i], 70, 18, false, kGri, adlar[i], i == 4 ? 2 : 0);
+  const int sutun[4] = {kSolEn + 8, 510, 660, kEn - 16};
+  const char* adlar[4] = {"Bileklik", "Nabız", "Oksijen", "Yaş"};
+  for (int i = 0; i < 4; ++i) yaz(sutun[i], 70, 18, false, kGri, adlar[i], i == 3 ? 2 : 0);
   int liste[kKitBoyu];
   const int n = eskiListe(liste);
   for (int i = 0; i < n; ++i) {
@@ -1040,12 +1060,11 @@ void eskiTabloCiz(int no) {
     std::snprintf(s, sizeof s, "H%02d", liste[i] + 1);
     yaz(sutun[0] + 8, y + 8, 28, true, yaziRengi(renk), s);
     yaz(sutun[0] + 170, y + 14, 18, false, yaziRengi(renk), renkAdi(renk), 2);
-    const int hangisi[3] = {0, 2, 1};  // sütun sırası: nabız, oksijen, nefes
-    for (int j = 0; j < 3; ++j) {
-      dakikaYazisi(h, hangisi[j], s, sizeof s);
-      yaz(sutun[j + 1], y + 11, 24, true, kBeyaz, s);
+    for (int j = 0; j < 2; ++j) {
+      dakikaYazisi(h, j, s, sizeof s);
+      tabloDegeri(sutun[j + 1], y + 11, s, Durum::Bilinmiyor);
     }
-    yaz(sutun[4], y + 13, 20, false, kGri, h.turSecildi ? yasAdi(h.bulgular.yas) : "-", 2);
+    yaz(sutun[3], y + 13, 20, false, kGri, h.turSecildi ? yasAdi(h.bulgular.yas) : "-", 2);
     kutu(kSolEn, y + kSatirBoy - 1, kEn - kSolEn, 1, kKoyu);
   }
 }
@@ -1066,26 +1085,23 @@ void eskiKazazedeCiz(int no, int k) {
   while (sure < gecen && sure < Gecmis::kKapasite) sure += kGrafikDakika;
 
   const Esikler e;
-  const Aralik sinirlar[3] = {nabizAraligi(h.bulgular.yas, e), solunumAraligi(h.bulgular.yas, e), e.oksijen};
-  const char* adlar[3] = {"Nabız", "Nefes", "Oksijen"};
-  const Grafik grafikler[3] = {{0, 40, 140, 10, h.turSecildi, sinirlar[0], sure},
-                               {1, 5, 35, 5, h.turSecildi, sinirlar[1], sure},
-                               {2, 80, 100, 10, true, sinirlar[2], sure}};
-  for (int j = 0; j < 3; ++j) {
+  const Aralik sinirlar[2] = {nabizAraligi(h.bulgular.yas, e), e.oksijen};
+  const char* adlar[2] = {"Nabız", "Oksijen"};
+  const Grafik grafikler[2] = {{0, 40, 140, 10, h.turSecildi, sinirlar[0], sure},
+                               {1, 80, 100, 10, true, sinirlar[1], sure}};
+  for (int j = 0; j < 2; ++j) {
     dakikaYazisi(h, j, s, sizeof s);
-    if (j == 2) std::snprintf(altYazi, sizeof altYazi, "normal %%%d ve üstü", sinirlar[j].normalAlt);
+    if (j == 1) std::snprintf(altYazi, sizeof altYazi, "normal %%%d ve üstü", sinirlar[j].normalAlt);
     else if (!h.turSecildi) std::snprintf(altYazi, sizeof altYazi, "yaş grubu seçilmedi");
     else std::snprintf(altYazi, sizeof altYazi, "normal %d-%d", sinirlar[j].normalAlt, sinirlar[j].normalUst);
-    degerSatiri(h, eskiSonMs, 124 + j * kDegerAra, adlar[j], s, j == 2 ? "" : "/dk", altYazi,
+    degerSatiri(h, eskiSonMs, 124 + j * kDegerAra, adlar[j], s, j == 1 ? "" : "/dk", altYazi,
                 grafikler[j]);
   }
-  grafikAltiCiz(h, eskiSonMs, 124 + 3 * kDegerAra, sure, "olayın sonu");
+  grafikAltiCiz(h, eskiSonMs, 124 + 2 * kDegerAra, sure, "olayın sonu");
 
   yuvarlakKutu(8, kAltDugmeUst, kEn - 16, kAltDugmeBoy, kGrafikZemini);
   bilgi(24, "Yaş grubu", h.turSecildi ? yasAdi(h.bulgular.yas) : "-");
-  bool durdu = h.bulgular.nefesDurdu;  // kazazedenin nefesi olayda hiç durdu mu
-  for (int i = 0; i < h.gecmis.adet(); ++i) durdu = durdu || h.gecmis.kayit(i).nefesYok;
-  bilgi(300, "Nefesi durdu mu", durdu ? "evet" : "hayır");
+  bilgi(300, "Nabzı durdu mu", h.nabizDurduGoruldu ? "evet" : "hayır");
 }
 
 }  // namespace

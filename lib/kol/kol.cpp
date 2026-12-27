@@ -27,13 +27,12 @@ const char* renkYazisi(Renk r) {
 
 const char* sebepYazisi(Sebep s) {
   switch (s) {
-    case Sebep::NefesDurdu: return "Nefesi durdu";
     case Sebep::NabizDurdu: return "Nabzı durdu";
     case Sebep::Kotulesti: return "Rengi değişti";
-    case Sebep::NefesDondu: return "Nefesi geri geldi";
+    case Sebep::NabizDondu: return "Nabzı geri geldi";
     case Sebep::IlkBakis: return "İlk bakış yapılmadı";
     case Sebep::YeniKazazede: return "Boş bilekliği tak, düğmesine bas";
-    default: return "Sensörlerini kontrol et";
+    default: return "Cihazlarını kontrol et";
   }
 }
 
@@ -423,13 +422,13 @@ void KolUnitesi::soruSayfasi() {
       dugmeEkle(Is::Menu, "Menü");
       return;
     case Ekran::SensorTak:
-      satirYaz(g_.satir1, "Bilekliği ve kanülü tak");
-      satirYaz(g_.satir2, "Burnu yaralıysa kanül yerine maske");
+      satirYaz(g_.satir1, "Bilek ve parmak cihazını tak");
+      satirYaz(g_.satir2, "Biri takılamıyorsa bekle, öteki yeter");
       satirYaz(g_.satir3, "Ölçüm başlayınca geçer");
       break;
     default:  // Olcuyor
       satirYaz(g_.satir1, "Ölçülüyor, bekle");
-      satirYaz(g_.satir2, "Sensörler yerinde mi, bak");
+      satirYaz(g_.satir2, "Cihazlar yerinde mi, bak");
       break;
   }
   dugmeEkle(Is::Menu, "Menü");
@@ -438,13 +437,11 @@ void KolUnitesi::soruSayfasi() {
 
 void KolUnitesi::uyariSayfasi() {
   g_.kazazede = e_.siraKazazede;
-  g_.renk = e_.siraRenk;  // kırmızı; nefesi de nabzı da durduysa mor
-  if (e_.sebep == Sebep::NefesDurdu) {
-    std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NEFESİ DURDU", e_.siraKazazede + 1);
-  } else if (e_.sebep == Sebep::NabizDurdu) {
+  g_.renk = e_.siraRenk;
+  if (e_.sebep == Sebep::NabizDurdu) {
     std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NABZI DURDU", e_.siraKazazede + 1);
-  } else if (e_.sebep == Sebep::NefesDondu) {
-    std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NEFESİ GERİ GELDİ", e_.siraKazazede + 1);
+  } else if (e_.sebep == Sebep::NabizDondu) {
+    std::snprintf(g_.baslik, kSatirBoyu, "H-%02d NABZI GERİ GELDİ", e_.siraKazazede + 1);
   } else {
     std::snprintf(g_.baslik, kSatirBoyu, "H-%02d KIRMIZIYA DÖNDÜ", e_.siraKazazede + 1);
   }
@@ -512,14 +509,12 @@ void KolUnitesi::testSayfasi(uint32_t simdiMs) {
                   renkYazisi(d_.renk));
     char nabiz[12];
     char spo2[12];
-    char nefes[12];
     sayiYazisi(nabiz, d_.nabiz);
     sayiYazisi(spo2, d_.spo2);
-    sayiYazisi(nefes, d_.nefesHizi);
-    if (d_.nefesAliyor == Cevap::Hayir) std::snprintf(nefes, sizeof nefes, "YOK");
-    std::snprintf(g_.satir1, kSatirBoyu, "Nabız %s  SpO2 %s  Nefes %s", nabiz, spo2, nefes);
-    std::snprintf(g_.satir3, kSatirBoyu, "Bileklik %s, solunum %s", durumYazisi(d_.bileklik),
-                  durumYazisi(d_.solunum));
+    if (d_.nabizVar == Cevap::Hayir) std::snprintf(nabiz, sizeof nabiz, "YOK");
+    std::snprintf(g_.satir1, kSatirBoyu, "Nabız %s  Oksijen %s", nabiz, spo2);
+    std::snprintf(g_.satir3, kSatirBoyu, "Bilek %s, parmak %s", durumYazisi(d_.bileklik),
+                  durumYazisi(d_.parmak));
   } else {
     std::snprintf(g_.baslik, kSatirBoyu, "Test: H-%02d", testKazazede_ + 1);
     satirYaz(g_.satir1, "Değer bekleniyor");

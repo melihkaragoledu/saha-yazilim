@@ -1,16 +1,18 @@
 // Merkezin ekranı (7" dokunmatik, yatay, 1024 × 600). SDL2 ile çizilir, yazılar SDL2_ttf ile.
 //
 // Sayfalar:
-//   - Tablo: kitteki kazazedeler, her biri bir satır: bileklik ve renk, nabız, oksijen,
-//     nefes (normal dışı değer sarı, kritik değer kırmızı kutuda); personelin gitmesi gerekiyorsa sebebi ("Nefesi durdu"), gerekmiyorsa
-//     "Sensörler izliyor"; son bakıştan beri geçen süre; sensör sorunu varsa altında.
+//   - Tablo: kitteki kazazedeler, her biri bir satır: bileklik ve renk, nabız ve
+//     oksijen (normal dışı değer sarı, kritik değer kırmızı kutuda; gelmeyen değer
+//     "ölçülemedi"); personelin gitmesi gerekiyorsa sebebi ("Nabzı durdu"), gerekmiyorsa
+//     "Cihazlar izliyor"; son bakıştan beri geçen süre. Altında uyarı: hangi cihaz kontrol
+//     edilmeli, değer aniden mi azalarak mı kesildi.
 //     Solda renklere göre sayılar, sıradaki kazazede ("İLK GİDİLECEK": biri kötüleşti ya da
-//     bakılmadı; "SIRADAKİ KONTROL": yalnız sensörüne bakılacak), sürmekte olan ziyaret ve "Olay
+//     bakılmadı; "SIRADAKİ KONTROL": yalnız cihazına bakılacak), sürmekte olan ziyaret ve "Olay
 //     özeti" (QR) düğmesi; sağ üstte "Yeni olay" düğmesi. Bir satıra dokununca o
 //     kazazedenin sayfası açılır.
-//   - Kazazede: rengin sebebi; nabız, nefes ve oksijen birer satır: solda değer ve durumu
+//   - Kazazede: rengin sebebi; nabız ve oksijen birer satır: solda değer ve durumu
 //     (normal, yüksek, düşük, kritik), sağda son 30 dakikanın grafiği (dakika kayıtlarından).
-//     Altta yaş grubu, son bakış, nefesin durup durmadığı ve "ATT için QR" düğmesi.
+//     Altta yaş grubu, son bakış, nabzın durup durmadığı ve "ATT için QR" düğmesi.
 //   - QR: ATT'nin telefonla okutacağı metin (lib/kayit: olay özeti ya da kazazedenin
 //     metni). Dakikada bir yenilenir (danışman: dinamik QR).
 //   - Yeni olay: "Emin misiniz?" Yanlışlıkla basılmasın diye "Evet" düğmesi "Yeni olay"

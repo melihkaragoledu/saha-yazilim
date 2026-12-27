@@ -27,7 +27,7 @@ bool Canta::mesajAl(const uint8_t m[], int uzunluk, uint32_t simdiMs) {
   if (kazazede < 0 || kazazede >= kKitBoyu) return false;  // kitte olmayan kazazede
   switch (tur) {
     case MesajTuru::Bileklik:
-    case MesajTuru::Solunum:
+    case MesajTuru::Parmak:
       return sensorOkumasi(tur, kazazede, m, simdiMs);
     case MesajTuru::Dugme:
       return dugme(kazazede, simdiMs);
@@ -43,15 +43,10 @@ bool Canta::mesajAl(const uint8_t m[], int uzunluk, uint32_t simdiMs) {
 // Okumanın zamanı mesajın geldiği an.
 bool Canta::sensorOkumasi(MesajTuru tur, int kazazede, const uint8_t m[], uint32_t simdiMs) {
   Kazazede& k = kit_[kazazede];
-  if (tur == MesajTuru::Bileklik) {
-    BileklikOkuma o;
-    if (!bileklikOku(m, simdiMs, o)) return false;
-    k.bileklik.ekle(o);
-  } else {
-    KanulOkuma o;
-    if (!solunumOku(m, simdiMs, o)) return false;
-    k.solunum.ekle(o);
-  }
+  BileklikOkuma o;
+  if (!cihazOku(m, simdiMs, o)) return false;
+  if (tur == MesajTuru::Bileklik) k.bileklik.ekle(o);
+  else k.parmak.ekle(o);
   return true;
 }
 
@@ -190,12 +185,12 @@ Degerler Canta::degerler(int kazazede, uint32_t simdiMs) const {
   const Kazazede& k = kit_[kazazede];
   Degerler d;
   d.renk = kazazedeKarari(k, simdiMs).renk;
-  d.nabiz = k.bileklik.nabiz(simdiMs);
-  d.spo2 = k.bileklik.spo2(simdiMs);
-  d.nefesHizi = k.solunum.solunumHizi();
-  d.nefesAliyor = k.solunum.nefesAliyor();
-  d.bileklik = k.bileklik.durum(simdiMs);
-  d.solunum = k.solunum.durum(simdiMs);
+  const Bulgular b = anlikBulgular(k, simdiMs);
+  if (b.nabizVar == Cevap::Evet) d.nabiz = b.nabizHizi;
+  d.nabizVar = b.nabizVar;
+  d.spo2 = b.spo2;
+  d.bileklik = bilekDurumu(k, simdiMs);
+  d.parmak = k.parmak.durum(simdiMs);
   return d;
 }
 

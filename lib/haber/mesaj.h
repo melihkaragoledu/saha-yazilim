@@ -1,8 +1,7 @@
 // Haberleşme: kitin parçaları arasında giden mesajlar.
 //
 // Kitte çanta ünitesi (motor ve kayıt burada çalışır), kol ünitesi (personelin ekranı) ve
-// her kazazede için bileklik (nabız, oksijen, düğme) ve solunum sensörü (kanül ya da
-// maske) var. Hepsi yalnız çanta ünitesiyle konuşur; birbirleriyle konuşmazlar.
+// her kazazede için bileklik (nabız, düğme) ve parmak cihazı (oksijen) var. Hepsi yalnız çanta ünitesiyle konuşur; birbirleriyle konuşmazlar.
 //
 // Kablosuz yöntem (malzeme listesindeki sistem): merkezin kurduğu Wi-Fi ağında UDP (bkz.
 // donanim/README.md). Bir mesaj en çok 250 bayt (eski öneri ESP-NOW'un sınırı; kalabilir).
@@ -10,15 +9,14 @@
 // Bu yüzden bilgisayarda test edilir.
 //
 // Eşleşme (proje kararı): kit hazırlanırken her cihaza kitin numarası, sensörlere bir de
-// kazazede numarası yazılır. Bir kazazedenin bilekliği ve solunum sensörü aynı numarayı
+// kazazede numarası yazılır. Bir kazazedenin bilekliği ve parmak cihazı aynı numarayı
 // taşır (ör. H03'ün ikisi de 3. kazazede). Her mesajda kit numarası var; çanta başka
 // kitin mesajını yok sayar. Aynı yerde çalışan iki kit böylece karışmaz.
 //
 // Zaman: cihazlar saat göndermez. Çanta, mesajın geldiği anı okumanın zamanı sayar.
 //
 // Kaybolan ya da iki kez gelen mesaj:
-//   - Sensörler saniyede bir gönderir; kaybolan bir okumanın yerini sonraki alır. İki kez
-//     gelen nefes, solunum sensörünün 0,6 saniye kuralıyla tek nefes sayılır.
+//   - Sensörler saniyede bir gönderir; kaybolan bir okumanın yerini sonraki alır.
 //   - Personelin girişi hangi ekrana verildiğini de taşır. Ekran değiştiyse çanta girişi
 //     yok sayar: iki kez gelen "Yetişkin" girişi sıradaki ekranı geçmez.
 //
@@ -28,7 +26,8 @@
 //   Başlık, 4 bayt: 0 mesaj türü, 1-2 kit numarası, 3 kazazede (255 = yok)
 //   Sonra türe göre (gönderen → alan):
 //     Bileklik    bileklik → çanta, saniyede bir: temas, kıpırdama, kalite, nabız (2), oksijen
-//     Solunum     solunum sensörü → çanta, saniyede bir ve her nefeste: takılı, nefes
+//     Parmak      parmak cihazı → çanta, saniyede bir: Bileklik ile aynı. Cihaz henüz
+//                 seçilmedi; bağlantısı yazılınca okumasını bu mesajla gönderecek
 //     Dugme       bileklik → çanta: personel bilekliğin düğmesine bastı, ziyaret başlar
 //     Giris       kol → çanta: cevaplanan ekran, giriş, yaş grubu (yalnız Tur girişinde okunur)
 //     Oyku        kol → çanta: olay (düşme, yanık...), var mı
@@ -39,8 +38,8 @@
 //     QrParca     çanta → kol: QR metninin bir parçası: metin no, parça no, parça sayısı, yazı
 //     YanipSon    çanta → bileklik: bileklik 2 saniye yanıp sönsün (sıradaki kazazede)
 //     TestIste    kol → çanta: test modunda bu kazazedenin değerlerini gönder (255 = test bitti)
-//     Degerler    çanta → kol, test modunda saniyede bir: renk, nabız (2), oksijen, nefes hızı,
-//                 nefes alıyor mu, bilekliğin ve solunum sensörünün durumu
+//     Degerler    çanta → kol, test modunda saniyede bir: renk, nabız (2), oksijen, nabız var mı,
+//                 bilek ve parmak cihazının durumu
 //     Durum       çanta → bileklik, saniyede bir, kullanımdaki her bilekliğe: Degerler'deki
 //                 değerler ve ziyaret sürüyor mu. Bileklik rengi ve değerleri gösterir.
 
@@ -54,7 +53,7 @@
 // Türler 1'den başlar: sıfırlarla dolu bir bayt dizisi geçerli mesaj olmaz.
 enum class MesajTuru {
   Bileklik = 1,
-  Solunum,
+  Parmak,
   Dugme,
   Giris,
   Oyku,
@@ -97,18 +96,17 @@ struct EkranBilgisi {
 // Test modunda bir kazazedenin anlık değerleri (mankende deney için); çanta saniyede bir gönderir.
 struct Degerler {
   Renk renk = Renk::Belirsiz;
-  int nabiz = -1;      // dakikadaki nabız; -1 = bilinmiyor
-  int spo2 = -1;       // oksijen yüzdesi; -1 = bilinmiyor
-  int nefesHizi = -1;  // dakikadaki nefes; -1 = henüz yok
-  Cevap nefesAliyor = Cevap::Bilinmiyor;
+  int nabiz = -1;  // dakikadaki nabız; -1 = bilinmiyor
+  int spo2 = -1;   // oksijen yüzdesi; -1 = bilinmiyor
+  Cevap nabizVar = Cevap::Bilinmiyor;
   SensorDurumu bileklik = SensorDurumu::BagliDegil;
-  SensorDurumu solunum = SensorDurumu::BagliDegil;
+  SensorDurumu parmak = SensorDurumu::BagliDegil;
 };
 
 // --- Mesaj yazma. Döner: mesajın bayt uzunluğu. m en az kMesajEnFazlaBayt yer almalı. ---
 
 int bileklikMesaji(int kitNo, int kazazede, const BileklikOkuma& o, uint8_t m[]);
-int solunumMesaji(int kitNo, int kazazede, const KanulOkuma& o, uint8_t m[]);
+int parmakMesaji(int kitNo, int kazazede, const BileklikOkuma& o, uint8_t m[]);
 int dugmeMesaji(int kitNo, int kazazede, uint8_t m[]);
 int girisMesaji(int kitNo, int kazazede, Ekran ekran, Giris g, Yas yas, uint8_t m[]);
 int oykuMesaji(int kitNo, int kazazede, Oyku o, bool var, uint8_t m[]);
@@ -133,8 +131,7 @@ int qrParcaMesaji(int kitNo, int kazazede, int metinNo, const char yazi[], int u
 bool baslikOku(const uint8_t m[], int uzunluk, MesajTuru& tur, int& kitNo, int& kazazede);
 
 // Sensör okumaları; zamanMs mesajın geldiği an. Başlık önce baslikOku ile okunmalı.
-bool bileklikOku(const uint8_t m[], uint32_t zamanMs, BileklikOkuma& o);
-bool solunumOku(const uint8_t m[], uint32_t zamanMs, KanulOkuma& o);
+bool cihazOku(const uint8_t m[], uint32_t zamanMs, BileklikOkuma& o);  // Bileklik ve Parmak
 bool girisOku(const uint8_t m[], Ekran& ekran, Giris& g, Yas& yas);
 bool oykuOku(const uint8_t m[], Oyku& o, bool& var);
 bool bakilmamisOku(const uint8_t m[], bool& var);

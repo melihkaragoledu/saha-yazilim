@@ -1,4 +1,6 @@
-// Kazazede bilekliğinden gelen nabız ve oksijen okumalarını değerlendirir.
+// Bilekteki ve parmaktaki cihazdan gelen okumaları değerlendirir. İkisi de aynı biçimde okuma
+// gönderir, aynı kurallarla değerlendirilir. Renge bilekten nabız, parmaktan oksijen girer;
+// parmağın nabzı yalnız bilek cihazını denetler (akis.h, anlikBulgular).
 //
 // Donanımdan bağımsızdır: sensör sürücüsü (donanım gelince yazılacak) bilekliğin
 // gönderdiği her okumayı BileklikOkuma'ya çevirip ekle() ile verir. Saat de
@@ -13,7 +15,8 @@
 //     sensör deriye değiyor, ama nabız bulunamıyor. Kıpırdama ya da temas kopması
 //     varken bu karar verilmez.
 //   - İkisi de değilse sensör kararsızdır; yeni karar verilmez.
-//   - "Nabız var" kararı 30 saniye korunur, sonra bilinmiyor olur. "Nabız yok"
+//   - "Nabız var" kararı kazazede kıpırdarken 30 saniye, cihaz çıkmışsa ya da haber
+//     gelmiyorsa 5 saniye korunur, sonra bilinmiyor olur. "Nabız yok"
 //     kararı, bileklik yeniden geçerli bir nabız okuyana kadar kalır: gerçek bir
 //     "nabız yok"u kaçırmak, yanlış bir uyarıdan daha zararlıdır.
 //
@@ -27,7 +30,7 @@
 #include "sensor.h"
 #include "triyaj.h"  // Cevap
 
-// Bilekliğin gönderdiği bir okuma. Bileklik saniyede yaklaşık bir okuma gönderir.
+// Cihazın gönderdiği bir okuma. Bileklik saniyede yaklaşık bir okuma gönderir.
 struct BileklikOkuma {
   uint32_t zamanMs = 0;    // çanta ünitesinin saatine göre okuma zamanı
   bool temas = false;      // sensör deriye değiyor mu?
@@ -46,6 +49,7 @@ struct BileklikAyarlari {
   int nabizUst = 250;
   int32_t kayipMs = 5000;     // bu süre okuma gelmezse bileklik kayıp sayılır
   int32_t tutmaMs = 30000;    // "nabız var" kararı bu süre korunur
+  int32_t cikisMs = 5000;     // cihaz çıktıysa ya da kayıpsa bu süre korunur
 };
 
 class Bileklik {

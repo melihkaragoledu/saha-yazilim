@@ -13,7 +13,7 @@
 //   - Ekran: üstte başlık (zemin sayfanın kazazedesinin rengi), altında 3 satır, en altta
 //     2 × 2 seçenek; seçili seçenek beyaz. QR sayfasında QR ekranın üstünü kaplar, altta
 //     bir satır: QR'ın başlığı ve köşeli ayraç içinde seçili seçenek.
-//   - Bu bileklikte nabız sensörü, ADS1115 ve kanül jakı yok; LED'ler kullanılmaz.
+//   - Bu bileklikte nabız sensörü yok; LED'ler kullanılmaz.
 
 #include <Arduino.h>
 

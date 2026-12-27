@@ -8,12 +8,23 @@ Kütüphane (`lib/`) sensörü kendisi okumaz, ekrana çizmez, ağ kullanmaz. Ya
 
 | Cihaz | Ne yapar |
 | --- | --- |
-| Kazazede bilekliği | Nabzı, oksijeni ve nefesi ölçer; merkezin verdiği rengi gösterir. |
+| Kazazede bilekliği | Bilekten nabzı ölçer; merkezin verdiği rengi gösterir. |
 | Personel bilekliği | Personele sıradaki kazazedeyi ve ziyaretin sorularını gösterir, titreşir, QR gösterir. |
-| Burun kanülü ya da maske | Nefesi ölçer, bilekliğe takılır. Burnu yaralı kazazedeye kanül yerine maske takılır. |
+| Parmak cihazı | Parmaktan oksijeni ölçer. Hangi cihaz olacağı henüz seçilmedi. |
 | Merkez (Raspberry Pi) | Wi-Fi ağını kurar; rengi hesaplar, sırayı tutar, kaydı yazar; tabloyu, grafikleri, QR'ı ve eski olayları gösterir. |
 
-Renk üç değerden çıkar: solunum, nabız ve oksijen. Bir değer kritikse kırmızı, üçü de normalse yeşil, nefes de nabız da yoksa mor, diğer durumlarda sarı; bir değer eksikse ve kritik değer yoksa belirsiz. Çocukta ve bebekte düzensiz nefes de kritiktir. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
+Renk iki değerden çıkar: nabız ve oksijen.
+
+| Durum | Renk |
+| --- | --- |
+| İkisi de normal | Yeşil |
+| Biri normal dışı | Sarı |
+| Biri normal, öteki ölçülemiyor | Sarı, ekranda "ölçülemedi" yazar |
+| Biri kritik | Kırmızı |
+| Nabız yok | Kırmızı; 15 dakika sürerse mor (yaşam belirtisi alınamadı) |
+| İkisi de ölçülemiyor | Belirsiz |
+
+Değer değişince renk beklemeden değişir. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
 
 ## Klasörler
 
@@ -21,7 +32,7 @@ Renk üç değerden çıkar: solunum, nabız ve oksijen. Bir değer kritikse kı
 | --- | --- |
 | `lib/triyaj/` | Karar motoru: ölçülen değerlere bakıp rengi verir. |
 | `lib/akis/` | Ziyaret akışı ve dakika kaydı (`akis`), sıradaki kazazedenin seçimi (`sira`). |
-| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bileklik, nefes sensörü; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`), nefes termistörü (`ntc`). |
+| `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bilek ve parmak cihazı; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`). |
 | `lib/kayit/` | Kalıcı kayıt (bütün kiti tek dosyaya yazma ve geri okuma) ve QR metinleri. |
 | `lib/haber/` | Cihazlar arası mesajlar (`mesaj`) ve merkezin mesajları işlemesi (`canta`). |
 | `lib/kol/` | Personel bilekliğinin ekran sayfaları, düğmeleri ve QR resmi. Ekranı kendisi çizmez. |
@@ -49,7 +60,7 @@ Gereken: C++17 destekleyen bir g++ (Windows'ta MinGW). Komutlar reponun ana klas
 Simülatör:
 
 ```
-g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/kayit -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen -Isim lib/triyaj/triyaj.cpp lib/sensor/bileklik.cpp lib/sensor/kanul.cpp lib/akis/akis.cpp lib/akis/sira.cpp lib/kayit/kayit.cpp lib/haber/mesaj.cpp lib/haber/canta.cpp lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp sim/sanal.cpp sim/simulasyon.cpp sim/senaryolar.cpp sim/main.cpp -o simulator.exe
+g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/kayit -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen -Isim lib/triyaj/triyaj.cpp lib/sensor/bileklik.cpp lib/akis/akis.cpp lib/akis/sira.cpp lib/kayit/kayit.cpp lib/haber/mesaj.cpp lib/haber/canta.cpp lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp sim/sanal.cpp sim/simulasyon.cpp sim/senaryolar.cpp sim/main.cpp -o simulator.exe
 ```
 
 Ekran önizlemesi:
@@ -77,4 +88,4 @@ Cihazlar: bileklikler PlatformIO ile derlenip yüklenir; merkez Raspberry Pi'nin
 ## Durum
 
 - **Hazır:** Kütüphane, simülatör ve ekran önizlemesi bilgisayarda çalışıyor. Cihazların yazılımı yazıldı: bileklikler ESP32 için derlendi, merkez Linux'ta derlendi; hepsi bilgisayarda sahte parçalarla denendi. Merkezin programı Raspberry Pi 4'te ve 7" ekranında örnek verilerle çalıştırıldı.
-- **Henüz yok:** Bilekliklerle gerçek deneme. Parmağa takılacak oksijen ölçerinin bağlantısı; şimdilik oksijen bilekliğin sensöründen okunur. Sensörlerin sınırları gerçek sinyalle ayarlanacak.
+- **Henüz yok:** Bilekliklerle gerçek deneme. Parmak cihazının bağlantısı; bağlanana kadar oksijen "ölçülemedi" görünür ve kimse yeşil olmaz. Sensörlerin sınırları gerçek sinyalle ayarlanacak.

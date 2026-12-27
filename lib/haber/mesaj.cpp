@@ -48,14 +48,14 @@ void baslikYaz(MesajTuru tur, int kitNo, int kazazede, uint8_t m[]) {
 int mesajBoyu(MesajTuru tur) {
   switch (tur) {
     case MesajTuru::Bileklik: return kMesajBaslikBayt + 6;
-    case MesajTuru::Solunum: return kMesajBaslikBayt + 2;
+    case MesajTuru::Parmak: return kMesajBaslikBayt + 6;
     case MesajTuru::Giris: return kMesajBaslikBayt + 3;
     case MesajTuru::Oyku: return kMesajBaslikBayt + 2;
     case MesajTuru::Bakilmamis: return kMesajBaslikBayt + 1;
     case MesajTuru::Ekran: return kMesajBaslikBayt + 10;
     case MesajTuru::QrParca: return -1;
-    case MesajTuru::Degerler: return kMesajBaslikBayt + 8;
-    case MesajTuru::Durum: return kMesajBaslikBayt + 9;
+    case MesajTuru::Degerler: return kMesajBaslikBayt + 7;
+    case MesajTuru::Durum: return kMesajBaslikBayt + 8;
     default: return kMesajBaslikBayt;  // Dugme, QrIste, YanipSon, TestIste: yalnız başlık
   }
 }
@@ -74,11 +74,11 @@ int bileklikMesaji(int kitNo, int kazazede, const BileklikOkuma& o, uint8_t m[])
   return mesajBoyu(MesajTuru::Bileklik);
 }
 
-int solunumMesaji(int kitNo, int kazazede, const KanulOkuma& o, uint8_t m[]) {
-  baslikYaz(MesajTuru::Solunum, kitNo, kazazede, m);
-  m[4] = evetHayir(o.takili);
-  m[5] = evetHayir(o.nefes);
-  return mesajBoyu(MesajTuru::Solunum);
+// Parmak, Bileklik mesajının aynısı; yalnız türü farklı.
+int parmakMesaji(int kitNo, int kazazede, const BileklikOkuma& o, uint8_t m[]) {
+  bileklikMesaji(kitNo, kazazede, o, m);
+  m[0] = static_cast<uint8_t>(MesajTuru::Parmak);
+  return mesajBoyu(MesajTuru::Parmak);
 }
 
 int dugmeMesaji(int kitNo, int kazazede, uint8_t m[]) {
@@ -141,10 +141,9 @@ int degerMesaji(int kitNo, int kazazede, const Degerler& d, uint8_t m[]) {
   m[4] = static_cast<uint8_t>(d.renk);
   ikiBaytYaz(m, 5, d.nabiz);
   m[7] = bayt(d.spo2);
-  m[8] = bayt(d.nefesHizi);
-  m[9] = static_cast<uint8_t>(d.nefesAliyor);
-  m[10] = static_cast<uint8_t>(d.bileklik);
-  m[11] = static_cast<uint8_t>(d.solunum);
+  m[8] = static_cast<uint8_t>(d.nabizVar);
+  m[9] = static_cast<uint8_t>(d.bileklik);
+  m[10] = static_cast<uint8_t>(d.parmak);
   return mesajBoyu(MesajTuru::Degerler);
 }
 
@@ -152,7 +151,7 @@ int degerMesaji(int kitNo, int kazazede, const Degerler& d, uint8_t m[]) {
 int durumMesaji(int kitNo, int kazazede, const Degerler& d, bool ziyarette, uint8_t m[]) {
   degerMesaji(kitNo, kazazede, d, m);
   m[0] = static_cast<uint8_t>(MesajTuru::Durum);
-  m[12] = evetHayir(ziyarette);
+  m[11] = evetHayir(ziyarette);
   return mesajBoyu(MesajTuru::Durum);
 }
 
@@ -199,7 +198,7 @@ bool baslikOku(const uint8_t m[], int uzunluk, MesajTuru& tur, int& kitNo, int& 
   return true;
 }
 
-bool bileklikOku(const uint8_t m[], uint32_t zamanMs, BileklikOkuma& o) {
+bool cihazOku(const uint8_t m[], uint32_t zamanMs, BileklikOkuma& o) {
   if (m[4] > 1 || m[5] > 1) return false;
   o.zamanMs = zamanMs;
   o.temas = m[4] == 1;
@@ -207,14 +206,6 @@ bool bileklikOku(const uint8_t m[], uint32_t zamanMs, BileklikOkuma& o) {
   o.kalite = deger(m[6]);
   o.nabiz = ikiBaytOku(m, 7);
   o.spo2 = deger(m[9]);
-  return true;
-}
-
-bool solunumOku(const uint8_t m[], uint32_t zamanMs, KanulOkuma& o) {
-  if (m[4] > 1 || m[5] > 1) return false;
-  o.zamanMs = zamanMs;
-  o.takili = m[4] == 1;
-  o.nefes = m[5] == 1;
   return true;
 }
 
@@ -262,23 +253,22 @@ bool ekranOku(const uint8_t m[], EkranBilgisi& e) {
 
 bool degerOku(const uint8_t m[], Degerler& d) {
   if (m[4] > static_cast<int>(Renk::Belirsiz)) return false;
-  if (m[9] > static_cast<int>(Cevap::Hayir)) return false;
+  if (m[8] > static_cast<int>(Cevap::Hayir)) return false;
+  if (m[9] > static_cast<int>(SensorDurumu::Kayip)) return false;
   if (m[10] > static_cast<int>(SensorDurumu::Kayip)) return false;
-  if (m[11] > static_cast<int>(SensorDurumu::Kayip)) return false;
   d.renk = static_cast<Renk>(m[4]);
   d.nabiz = ikiBaytOku(m, 5);
   d.spo2 = deger(m[7]);
-  d.nefesHizi = deger(m[8]);
-  d.nefesAliyor = static_cast<Cevap>(m[9]);
-  d.bileklik = static_cast<SensorDurumu>(m[10]);
-  d.solunum = static_cast<SensorDurumu>(m[11]);
+  d.nabizVar = static_cast<Cevap>(m[8]);
+  d.bileklik = static_cast<SensorDurumu>(m[9]);
+  d.parmak = static_cast<SensorDurumu>(m[10]);
   return true;
 }
 
 bool durumOku(const uint8_t m[], Degerler& d, bool& ziyarette) {
-  if (m[12] > 1) return false;
+  if (m[11] > 1) return false;
   if (!degerOku(m, d)) return false;
-  ziyarette = m[12] == 1;
+  ziyarette = m[11] == 1;
   return true;
 }
 

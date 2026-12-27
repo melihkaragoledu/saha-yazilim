@@ -2,71 +2,91 @@
 
 namespace {
 
-// Sensör yerinde ve ölçüyor: son değerleri bu ana ait. (Yerinde değilken sensör son
-// değerlerini tutar; onlar artık güncel değil.)
-bool olcuyor(SensorDurumu s) {
-  return s == SensorDurumu::Okuyor || s == SensorDurumu::Gecerli;
-}
-
-// Sensörlerin bilinen değerlerini b'ye yazar; sensör o an emin değilse b'deki değer kalır.
-void sensorleriOku(const Kazazede& k, uint32_t simdiMs, Bulgular& b) {
-  const Cevap nabiz = k.bileklik.nabizVar(simdiMs);
-  if (nabiz != Cevap::Bilinmiyor) {
-    b.nabizVar = nabiz;
-    b.nabizHizi = k.bileklik.nabiz(simdiMs);
-    b.spo2 = k.bileklik.spo2(simdiMs);  // nabız yoksa -1
-  }
-  const Cevap nefes = k.solunum.nefesAliyor();
-  if (nefes != Cevap::Bilinmiyor) b.nefesAliyor = nefes;
-  if (nefes == Cevap::Hayir) {
-    b.solunumHizi = -1;  // nefes yoksa eski nefes hızı kalmamalı
-    b.nefesDuzensiz = false;
-  } else if (k.solunum.solunumHizi() >= 0) {
-    b.solunumHizi = k.solunum.solunumHizi();
-    b.nefesDuzensiz = k.solunum.duzensiz();
-  }
-}
-
-// Sensörlerin bilinen değerlerini kayda yazar; "nefes yok" görüldüyse kalıcı işaretler.
-void kaydaYaz(Kazazede& k, uint32_t simdiMs) {
-  sensorleriOku(k, simdiMs, k.bulgular);
-  if (k.bulgular.nefesAliyor == Cevap::Hayir) k.nefesYokGoruldu = true;
-}
-
 int ortalama(long toplam, int adet) { return static_cast<int>((toplam + adet / 2) / adet); }
 
-// Nefes yok, nefesi durmuştu ya da nabız yok: bunlar renk titremesi önleminde beklemez.
-bool acilMi(const Bulgular& b) {
-  return b.nefesAliyor == Cevap::Hayir || b.nefesDurdu || b.nabizVar == Cevap::Hayir;
+// Cihaz takılı ve okuma gönderiyor.
+bool takili(SensorDurumu d) {
+  return d == SensorDurumu::Okuyor || d == SensorDurumu::Gecerli || d == SensorDurumu::Kararsiz;
 }
 
-void renkFiltrele(Kazazede& k, uint32_t simdiMs) {
-  RenkFiltresi& f = k.renkFiltresi;
-  if (!k.olculdu) {  // renk ilk ziyarette verilir
-    f.var = false;
+// Bir değer eksikse kırmızı dışında renk verilmez (ilk değerler beklenirken).
+Karar beklerkenKarar(const Bulgular& b) {
+  const Karar karar = triyaj(b);
+  if (degerEksik(b) && karar.renk != Renk::Kirmizi) return {Renk::Belirsiz, karar.adim};
+  return karar;
+}
+
+// Değer kesildi: son 5 dakikanın en yüksek ortalamasından belirgin düşük müydü?
+// Nabızda beşte bir, oksijende 4 puan (proje kararı; denenip ayarlanacak).
+Kesilme nasilKesildi(const Gecmis& g, int son, bool nabiz) {
+  int enCok = son;
+  for (int i = g.adet() - 1; i >= 0 && i >= g.adet() - 5; --i) {
+    const int v = nabiz ? g.kayit(i).nabiz : g.kayit(i).spo2;
+    if (v > enCok) enCok = v;
+  }
+  const bool azaldi = nabiz ? son * 5 <= enCok * 4 : enCok - son >= 4;
+  return azaldi ? Kesilme::Azalarak : Kesilme::Aniden;
+}
+
+// v: değer; -1 = şu an gelmiyor.
+void izle(DegerIzi& iz, int v, const Gecmis& g, bool nabiz) {
+  if (v > 0) {
+    iz.son = v;
+    iz.kesilme = Kesilme::Yok;
+  } else if (iz.son > 0 && iz.kesilme == Kesilme::Yok) {
+    iz.kesilme = nasilKesildi(g, iz.son, nabiz);
+  }
+}
+
+// Nabızsız geçen süre: yalnız bilek ya da parmak cihazı takılıyken sayılır.
+void nabizsizSay(Kazazede& k, uint32_t simdiMs) {
+  const Bulgular& b = k.bulgular;
+  if (b.nabizVar == Cevap::Evet || k.parmak.nabizVar(simdiMs) == Cevap::Evet) {
+    k.nabizsiz = false;
+    k.nabizsizUzun = false;
     return;
   }
-  const Bulgular b = anlikBulgular(k, simdiMs);
-  const Karar ham = triyaj(b);
-  // Kabul edilmiş renk yok (merkez yeniden açıldı): belirsiz kabul edilmez, sensörlerden
-  // gelen ilk bilinen renk beklemeden kabul edilir.
-  if (!f.var && ham.renk == Renk::Belirsiz) return;
-  if (!f.var || acilMi(b) || ham.renk == f.kabul.renk) {
-    f.var = true;
-    f.kabul = ham;
-    f.degerler = degerDurumlari(b);
-    f.farkli = false;
+  const bool cihazVar = takili(k.bileklik.durum(simdiMs)) || takili(k.parmak.durum(simdiMs));
+  if (b.nabizVar != Cevap::Hayir || !cihazVar) {
+    k.nabizsiz = false;
     return;
   }
-  if (!f.farkli) {
-    f.farkli = true;
-    f.farkBasMs = simdiMs;
+  k.nabizDurduGoruldu = true;
+  if (!k.nabizsiz) {
+    k.nabizsiz = true;
+    k.nabizsizBasMs = simdiMs;
   }
-  if (farkMs(simdiMs, f.farkBasMs) >= kRenkBeklemeMs) {
-    f.kabul = ham;
-    f.degerler = degerDurumlari(b);
-    f.farkli = false;
+  if (farkMs(simdiMs, k.nabizsizBasMs) >= kMorMs) k.nabizsizUzun = true;
+}
+
+// a, b'den kötü mü (kırmızı, sarı, yeşil)?
+bool dahaKotu(Renk a, Renk b) {
+  if (a == Renk::Kirmizi) return b == Renk::Sari || b == Renk::Yesil;
+  return a == Renk::Sari && b == Renk::Yesil;
+}
+
+// Son kKotuRenkMs içindeki en kötü renk. Değeri eksik olduğu için sarı olan sayılmaz.
+void kotuRengiIzle(Kazazede& k, Renk renk, uint32_t simdiMs) {
+  if (renk == Renk::Sari && degerEksik(k.bulgular)) return;
+  const bool eski = farkMs(simdiMs, k.kotuRenkMs) > kKotuRenkMs;
+  if (!eski && dahaKotu(k.kotuRenk, renk)) return;
+  k.kotuRenk = renk;
+  k.kotuRenkMs = simdiMs;
+}
+
+// Personel kırmızı görmüştü, bir süredir kırmızı değil: yeniden kırmızı olursa personel yine
+// çağrılsın. Sarı yazılır: sarıda kalırsa çağrılmaz, personel daha kötüsünü görmüştü.
+void duzelmeyiIzle(Kazazede& k, Renk renk, uint32_t simdiMs) {
+  const bool duzgun = renk == Renk::Sari || renk == Renk::Yesil;
+  if (!k.olculdu || k.ziyaretRengi != Renk::Kirmizi || !duzgun) {
+    k.duzeliyor = false;
+    return;
   }
+  if (!k.duzeliyor) {
+    k.duzeliyor = true;
+    k.duzelmeBasMs = simdiMs;
+  }
+  if (farkMs(simdiMs, k.duzelmeBasMs) >= kDuzelmeMs) k.ziyaretRengi = Renk::Sari;
 }
 
 // Yeni dakika: toplamlar sıfırlanır.
@@ -77,31 +97,28 @@ void dakikaBaslat(DakikaToplami& d, uint32_t basMs) {
   d.spo2Toplam = 0;
   d.spo2Adet = 0;
   d.nabizYok = false;
-  d.nefesYok = false;
 }
 
-// Dakikalar sensörlerden biri ilk okumayı gönderince başlar. Döner: dakikalar sayılıyor mu.
+// Dakikalar cihazlardan biri ilk okumayı gönderince başlar. Döner: dakikalar sayılıyor mu.
 bool dakikalarBasladi(Kazazede& k, uint32_t simdiMs) {
   DakikaToplami& d = k.dakika;
   if (d.basladi) return true;
   if (k.bileklik.durum(simdiMs) == SensorDurumu::BagliDegil &&
-      k.solunum.durum(simdiMs) == SensorDurumu::BagliDegil) {
+      k.parmak.durum(simdiMs) == SensorDurumu::BagliDegil) {
     return false;
   }
   d.basladi = true;
   d.basMs = simdiMs;
-  d.solunumDakikasi = k.solunum.dakikaSayisi();
   return true;
 }
 
-// Biten dakikanın toplamlarından kaydı: ortalamalar ve işaretler. Nefes ve renk ayrıca.
+// Biten dakikanın toplamlarından kaydı: ortalamalar ve işaret. Renk ayrıca.
 DakikaKaydi toplamlardanKayit(const DakikaToplami& d) {
   DakikaKaydi r;
   r.bitisMs = d.basMs + static_cast<uint32_t>(kDakikaMs);
   if (d.nabizAdet > 0) r.nabiz = ortalama(d.nabizToplam, d.nabizAdet);
   if (d.spo2Adet > 0) r.spo2 = ortalama(d.spo2Toplam, d.spo2Adet);
   r.nabizYok = d.nabizYok;
-  r.nefesYok = d.nefesYok;
   return r;
 }
 
@@ -110,64 +127,65 @@ void bitenDakikalariKaydet(Kazazede& k, uint32_t simdiMs) {
   DakikaToplami& d = k.dakika;
   while (farkMs(simdiMs, d.basMs) >= kDakikaMs) {
     DakikaKaydi r = toplamlardanKayit(d);
-    // Solunum sensörünün dakikası ve renk yalnız şu an biten dakikaya yazılır; çağrılar
-    // kesildiyse aradaki dakikalarda bilinmiyor kalır.
-    if (farkMs(simdiMs, r.bitisMs) < kDakikaMs) {
-      if (k.solunum.dakikaSayisi() != d.solunumDakikasi) {
-        r.nefes = k.solunum.sonDakika().nefes;
-        r.nefesYok = r.nefesYok || k.solunum.sonDakika().nefesYok;
-        d.solunumDakikasi = k.solunum.dakikaSayisi();
-        // "Nefes yok" saniyelik güncellemelerin arasında kalıp kaçtıysa da kalıcı olur.
-        if (k.solunum.sonDakika().nefesYok) k.nefesYokGoruldu = true;
-      }
-      r.renk = kazazedeKarari(k, simdiMs).renk;
-    }
+    // Renk yalnız şu an biten dakikaya yazılır; çağrılar kesildiyse aradaki dakikalarda
+    // bilinmiyor kalır.
+    if (farkMs(simdiMs, r.bitisMs) < kDakikaMs) r.renk = kazazedeKarari(k, simdiMs).renk;
     k.gecmis.ekle(r);
     dakikaBaslat(d, r.bitisMs);
   }
 }
 
 // Bu anın değerleri sürmekte olan dakikaya eklenir.
-void anlikDegerleriEkle(Kazazede& k, uint32_t simdiMs) {
+void anlikDegerleriEkle(Kazazede& k) {
   DakikaToplami& d = k.dakika;
-  const Cevap nabiz = k.bileklik.nabizVar(simdiMs);
-  if (nabiz == Cevap::Evet) {
-    d.nabizToplam += k.bileklik.nabiz(simdiMs);
+  const Bulgular& b = k.bulgular;
+  if (b.nabizVar == Cevap::Evet) {
+    d.nabizToplam += b.nabizHizi;
     ++d.nabizAdet;
-  } else if (nabiz == Cevap::Hayir) {
+  } else if (b.nabizVar == Cevap::Hayir) {
     d.nabizYok = true;
   }
-  const int spo2 = k.bileklik.spo2(simdiMs);
-  if (spo2 >= 0) {
-    d.spo2Toplam += spo2;
+  if (b.spo2 >= 0) {
+    d.spo2Toplam += b.spo2;
     ++d.spo2Adet;
   }
-  if (olcuyor(k.solunum.durum(simdiMs)) && k.solunum.nefesAliyor() == Cevap::Hayir) {
-    d.nefesYok = true;
-  }
-}
-
-void dakikaIsle(Kazazede& k, uint32_t simdiMs) {
-  if (!dakikalarBasladi(k, simdiMs)) return;
-  bitenDakikalariKaydet(k, simdiMs);
-  anlikDegerleriEkle(k, simdiMs);
-}
-
-// Kazazede nefes alıyor mu? Kanül daha karar vermediyse sezdiği tek nefes de yeter: karar
-// çıkmadan nefes durursa da personel çağrılsın (nefesVardi).
-bool nefesGorundu(const Kazazede& k) {
-  if (k.bulgular.nefesAliyor == Cevap::Bilinmiyor) return k.solunum.nefesSezildi();
-  return k.bulgular.nefesAliyor == Cevap::Evet;
 }
 
 }  // namespace
 
-// Kayıttaki değerler ve sensörlerin şu anki değerleri (renk bekletilmeden).
 Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs) {
-  Bulgular b = k.bulgular;
-  sensorleriOku(k, simdiMs, b);
-  b.nefesDurdu = k.nefesYokGoruldu;
+  Bulgular b;
+  b.yas = k.bulgular.yas;
+  b.nabizsizUzun = k.nabizsizUzun;
+  b.nabizVar = k.bileklik.nabizVar(simdiMs);
+  b.nabizHizi = k.bileklik.nabiz(simdiMs);
+  const Cevap parmakta = k.parmak.nabizVar(simdiMs);
+  if (b.nabizVar == Cevap::Hayir && parmakta == Cevap::Evet) {
+    b.nabizVar = Cevap::Bilinmiyor;  // bilek cihazı kaymış
+  }
+  // Bilek cihazı yok; parmaktaki cihaz takılı ve daha önce bulduğu nabzı artık bulamıyor.
+  if (b.nabizVar == Cevap::Bilinmiyor && !takili(k.bileklik.durum(simdiMs)) &&
+      parmakta == Cevap::Hayir && k.oksijenIzi.son > 0) {
+    b.nabizVar = Cevap::Hayir;
+  }
+  if (b.nabizVar != Cevap::Hayir) b.spo2 = k.parmak.spo2(simdiMs);
   return b;
+}
+
+SensorDurumu bilekDurumu(const Kazazede& k, uint32_t simdiMs) {
+  const SensorDurumu d = k.bileklik.durum(simdiMs);
+  const bool kaydi = k.bileklik.nabizVar(simdiMs) == Cevap::Hayir &&
+                     k.parmak.nabizVar(simdiMs) == Cevap::Evet;
+  return takili(d) && kaydi ? SensorDurumu::TemasYok : d;
+}
+
+bool bilekOlcmuyor(const Kazazede& k, uint32_t simdiMs) {
+  return k.bulgular.nabizVar == Cevap::Bilinmiyor || !takili(bilekDurumu(k, simdiMs));
+}
+
+bool parmakOlcmuyor(const Kazazede& k, uint32_t simdiMs) {
+  if (!takili(k.parmak.durum(simdiMs))) return true;
+  return k.bulgular.nabizVar != Cevap::Hayir && k.bulgular.spo2 < 0;
 }
 
 void Gecmis::ekle(const DakikaKaydi& d) {
@@ -184,38 +202,27 @@ const DakikaKaydi& Gecmis::kayit(int i) const {
 }
 
 void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs) {
-  kaydaYaz(k, simdiMs);
-  if (nefesGorundu(k)) k.nefesVardi = true;
+  k.bulgular = anlikBulgular(k, simdiMs);
+  nabizsizSay(k, simdiMs);
+  k.bulgular.nabizsizUzun = k.nabizsizUzun;
   if (k.bulgular.nabizVar == Cevap::Evet) k.nabizVardi = true;
-  renkFiltrele(k, simdiMs);  // dakika kaydına bekletilmiş renk girer
-  // Nefesi de nabzı da hiç görülmedi, mor oldu: personel onu zaten böyle gördü (akis.h).
-  if (k.olculdu && !k.nefesVardi && !k.nabizVardi &&
-      kazazedeKarari(k, simdiMs).renk == Renk::Mor) {
-    k.ziyaretRengi = Renk::Mor;
-  }
-  // Personel kırmızı görmüştü, sonra düzeldi: yeniden kırmızı olursa personel yine çağrılsın.
-  // Sarı yazılır: sarıda kalırsa çağrılmaz, personel daha kötüsünü görmüştü.
+  izle(k.nabizIzi, k.bulgular.nabizHizi, k.gecmis, true);
+  izle(k.oksijenIzi, k.bulgular.spo2, k.gecmis, false);
+  if (!bilekOlcmuyor(k, simdiMs)) k.bilekSorunuGoruldu = false;
+  if (!parmakOlcmuyor(k, simdiMs)) k.parmakSorunuGoruldu = false;
   const Renk renk = kazazedeKarari(k, simdiMs).renk;
-  if (k.olculdu && k.ziyaretRengi == Renk::Kirmizi && (renk == Renk::Sari || renk == Renk::Yesil)) {
-    k.ziyaretRengi = Renk::Sari;
+  kotuRengiIzle(k, renk, simdiMs);
+  duzelmeyiIzle(k, renk, simdiMs);
+  if (dakikalarBasladi(k, simdiMs)) {
+    bitenDakikalariKaydet(k, simdiMs);
+    anlikDegerleriEkle(k);
   }
-  dakikaIsle(k, simdiMs);
 }
 
 Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs) {
   const Bulgular b = anlikBulgular(k, simdiMs);
-  const Karar ham = triyaj(b);
-  const RenkFiltresi& f = k.renkFiltresi;
-  if (!f.var || acilMi(b) || ham.renk == f.kabul.renk) return ham;
-  return f.kabul;
-}
-
-DegerDurumlari kazazedeDegerleri(const Kazazede& k, uint32_t simdiMs) {
-  const Bulgular b = anlikBulgular(k, simdiMs);
-  const RenkFiltresi& f = k.renkFiltresi;
-  // kazazedeKarari ile aynı koşul: renk beklemiyorsa değerlerin durumu da beklemez.
-  if (!f.var || acilMi(b) || triyaj(b).renk == f.kabul.renk) return degerDurumlari(b);
-  return f.degerler;
+  if (!k.olculdu) return beklerkenKarar(b);
+  return triyaj(b);
 }
 
 Ziyaret::Ziyaret(Kazazede& k, uint32_t simdiMs)
@@ -242,86 +249,71 @@ void Ziyaret::yasSor() {
 
 void Ziyaret::atla(uint32_t simdiMs) {
   if (ekran_ == Ekran::Bitti) return;
-  bitir(simdiMs);
+  bitir(simdiMs, true);
 }
 
 void Ziyaret::guncelle(uint32_t simdiMs) { ilerle(simdiMs); }
 
 Karar Ziyaret::karar(uint32_t simdiMs) const {
   if (ekran_ == Ekran::Bitti) return kazazedeKarari(k_, simdiMs);
-  return triyaj(anlik(simdiMs));
-}
-
-Bulgular Ziyaret::anlik(uint32_t simdiMs) const {
-  // Yalnız sensörlerin o anki değerleri: önceki ziyaretin değerleri kullanılmaz.
-  Bulgular b;
-  b.yas = yas_;
-  b.nabizVar = k_.bileklik.nabizVar(simdiMs);
-  b.nabizHizi = k_.bileklik.nabiz(simdiMs);
-  b.spo2 = k_.bileklik.spo2(simdiMs);
-  if (olcuyor(k_.solunum.durum(simdiMs))) {
-    b.nefesAliyor = k_.solunum.nefesAliyor();
-    b.solunumHizi = k_.solunum.solunumHizi();
-    b.nefesDuzensiz = k_.solunum.duzensiz();
-  }
-  b.nefesDurdu = k_.nefesYokGoruldu;
-  return b;
+  return beklerkenKarar(anlikBulgular(k_, simdiMs));
 }
 
 bool Ziyaret::sensorlerTakildi(uint32_t simdiMs) const {
   return k_.bileklik.durum(simdiMs) != SensorDurumu::BagliDegil &&
-         k_.solunum.durum(simdiMs) != SensorDurumu::BagliDegil;
+         k_.parmak.durum(simdiMs) != SensorDurumu::BagliDegil;
 }
 
 void Ziyaret::ilerle(uint32_t simdiMs) {
   if (ekran_ == Ekran::Bitti) return;
-  kaydaYaz(k_, simdiMs);  // "nefes yok" görüldüyse hemen kayda
-
   if (!turSecildi_ || yasSoruluyor_) {
     ekran_ = Ekran::Tur;
     return;
   }
 
-  const Renk renk = triyaj(anlik(simdiMs)).renk;
+  const Bulgular b = anlikBulgular(k_, simdiMs);
+  const Renk renk = triyaj(b).renk;
   if (ilk_ && renk == Renk::Kirmizi) {  // etiketle ve geç
     bitir(simdiMs);
     return;
   }
-  if (!sensorlerTakildi(simdiMs)) {
-    ekran_ = Ekran::SensorTak;
-    return;
-  }
 
+  // Bir değer geldi, öteki gelmedi: kTekDegerMs beklenir, sonra "ölçülemedi" sayılır.
+  if (renk == Renk::Belirsiz || !degerEksik(b)) {
+    tekDeger_ = false;
+  } else if (!tekDeger_) {
+    tekDeger_ = true;
+    tekDegerMs_ = simdiMs;
+  }
+  const bool bekle = tekDeger_ && farkMs(simdiMs, tekDegerMs_) < kTekDegerMs;
   const bool sureDoldu = ilk_ || farkMs(simdiMs, basMs_) >= kTekrarEnAzMs;
-  if (renk != Renk::Belirsiz && sureDoldu) {
+  if (renk != Renk::Belirsiz && !bekle && sureDoldu) {
     bitir(simdiMs);
     return;
   }
-  ekran_ = Ekran::Olcuyor;
+  ekran_ = sensorlerTakildi(simdiMs) ? Ekran::Olcuyor : Ekran::SensorTak;
 }
 
-void Ziyaret::bitir(uint32_t simdiMs) {
-  kaydaYaz(k_, simdiMs);  // sensörlerin son değerleri (dakikaları çanta işler)
-  Bulgular& b = k_.bulgular;
+void Ziyaret::bitir(uint32_t simdiMs, bool yarida) {
   if (turSecildi_) {
     k_.turSecildi = true;
-    b.yas = yas_;
+    k_.bulgular.yas = yas_;
   }
-
-  // Personel kazazedeyi bu renkle gördü; sıradaki kötüleşme buna göre. Renk
-  // beklemez: renk titremesi önlemi bu renkten baştan başlar.
-  k_.renkFiltresi.var = false;
-  const Karar karar = kazazedeKarari(k_, simdiMs);
-  k_.ziyaretRengi = karar.renk;
-  k_.renkFiltresi.degerler = kazazedeDegerleri(k_, simdiMs);
-  k_.renkFiltresi.var = true;
-  k_.renkFiltresi.kabul = karar;
-  k_.renkFiltresi.farkli = false;
-
-  k_.ziyaretteNefesYok = b.nefesAliyor == Cevap::Hayir;
-  k_.nefesVardi = nefesGorundu(k_);
-  k_.nabizVardi = b.nabizVar == Cevap::Evet;
   k_.olculdu = true;
   k_.sonZiyaretMs = simdiMs;
+  k_.bulgular = anlikBulgular(k_, simdiMs);
+
+  // Personel kazazedeyi bu hâlde gördü; sıradaki çağrılar buna göre.
+  k_.ziyaretRengi = kazazedeKarari(k_, simdiMs).renk;
+  if (farkMs(simdiMs, k_.kotuRenkMs) <= kKotuRenkMs && k_.ziyaretRengi != Renk::Belirsiz &&
+      dahaKotu(k_.kotuRenk, k_.ziyaretRengi)) {
+    k_.ziyaretRengi = k_.kotuRenk;
+  }
+  k_.ziyaretteNabizYok = k_.bulgular.nabizVar == Cevap::Hayir;
+  k_.nabizVardi = k_.bulgular.nabizVar == Cevap::Evet;
+  const bool goruldu = !yarida && k_.ziyaretRengi != Renk::Belirsiz;
+  k_.bilekSorunuGoruldu = goruldu && bilekOlcmuyor(k_, simdiMs);
+  k_.parmakSorunuGoruldu = goruldu && parmakOlcmuyor(k_, simdiMs);
+  k_.duzeliyor = false;
   ekran_ = Ekran::Bitti;
 }

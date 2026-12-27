@@ -15,8 +15,8 @@
 //       Git    "H-03'e git" ve nedeni. O kazazedenin bilekliği yanıp söner.
 //       Soru   ziyaret: çantadaki ziyaretin ekranı (akis.h), günlük dille. Yaş sorusundan
 //              sonraki ekranlarda "Yaş grubu" düğmesi: yanlış seçilen yaş grubu düzeltilir.
-//       Uyari  ziyaret sürerken başka bir kazazede kırmızıya döndü, nefesi ya da nabzı durdu
-//              ya da kırmızıda nefesi geri geldi (sira.h, acilGit): "Git" ziyareti bırakır
+//       Uyari  ziyaret sürerken başka bir kazazede kırmızıya döndü, nabzı durdu ya da
+//              kırmızıda nabzı geri geldi (sira.h, acilGit): "Git" ziyareti bırakır
 //              (o ana kadar girilenler kayda yazılır), "Kal" ziyarete döner.
 //       Menu   kazazedenin numarası ("Kaz. No: H-03") ve olayı, ATT için QR; ziyarette
 //              "ziyareti bitir", ziyaret yokken test modu.

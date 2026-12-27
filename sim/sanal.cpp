@@ -9,15 +9,27 @@ int ara(int a, int b, int32_t gecen, int32_t sure) {
   return a + static_cast<int>(static_cast<int64_t>(b - a) * gecen / sure);
 }
 
-// Okumayı mesaja çevirip çantaya gönderir; mesaj okumanın zamanında varır.
-void gonder(Canta& c, int kazazede, const BileklikOkuma& o) {
-  uint8_t m[kMesajEnFazlaBayt];
-  c.mesajAl(m, bileklikMesaji(c.kitNo(), kazazede, o, m), o.zamanMs);
-}
-
-void gonder(Canta& c, int kazazede, const KanulOkuma& o) {
-  uint8_t m[kMesajEnFazlaBayt];
-  c.mesajAl(m, solunumMesaji(c.kitNo(), kazazede, o, m), o.zamanMs);
+// Cihazın o anki okuması.
+BileklikOkuma okuma(const Fizyoloji& f, uint32_t t, bool temas, bool kipirdiyor, Rastgele& r) {
+  BileklikOkuma o;
+  o.zamanMs = t;
+  o.temas = temas;
+  if (!temas) return o;  // deriye değmiyor: değer yok
+  if (kipirdiyor) {
+    o.kipirdama = true;
+    o.kalite = r.aralik(10, 40);
+    o.nabiz = r.aralik(40, 180);
+    o.spo2 = r.aralik(80, 100);
+    return o;
+  }
+  o.kalite = r.aralik(80, 95);
+  if (f.nabiz > 0) {
+    o.nabiz = f.nabiz + r.aralik(-2, 2);
+    if (o.nabiz < 1) o.nabiz = 1;
+    o.spo2 = f.spo2 + r.aralik(-1, 1);
+    if (o.spo2 > 100) o.spo2 = 100;
+  }
+  return o;
 }
 
 }  // namespace
@@ -46,7 +58,6 @@ Fizyoloji SanalKazazede::durum(uint32_t t) const {
     const int32_t gecen = farkMs(t, d.basMs);
     if (gecen > 0) {  // değişim sürüyor: sayılar kayar
       const int32_t sure = farkMs(d.bitisMs, d.basMs);
-      f.nefes = ara(f.nefes, d.hedef.nefes, gecen, sure);
       f.nabiz = ara(f.nabiz, d.hedef.nabiz, gecen, sure);
       f.spo2 = ara(f.spo2, d.hedef.spo2, gecen, sure);
     }
@@ -65,22 +76,18 @@ SanalKazazede& SanalKazazede::arizaEkle(uint32_t zamanMs, Ariza tur, int32_t sur
   return *this;
 }
 
-void SanalSensorler::bileklikVeSolunumTak(uint32_t t) {
-  bileklik_ = Hal::Takili;
-  solunum_ = Hal::Takili;
-  sonrakiNefesMs_ = t + 1000;
+void SanalSensorler::cihazlariTak(const SanalKazazede& s) {
+  bilek_ = Hal::Takili;
+  if (!s.parmakYarali) parmak_ = Hal::Takili;
 }
 
 bool SanalSensorler::sorunVar() const {
-  return bileklik_ == Hal::Cikti || solunum_ == Hal::Cikti || solunum_ == Hal::PilBitti;
+  return bilek_ == Hal::Cikti || parmak_ == Hal::Cikti || parmak_ == Hal::PilBitti;
 }
 
-void SanalSensorler::duzelt(uint32_t t) {
-  if (bileklik_ == Hal::Cikti) bileklik_ = Hal::Takili;
-  if (solunum_ == Hal::Cikti || solunum_ == Hal::PilBitti) {
-    solunum_ = Hal::Takili;
-    sonrakiNefesMs_ = t + 1000;
-  }
+void SanalSensorler::duzelt() {
+  if (bilek_ == Hal::Cikti) bilek_ = Hal::Takili;
+  if (parmak_ == Hal::Cikti || parmak_ == Hal::PilBitti) parmak_ = Hal::Takili;
 }
 
 void SanalSensorler::saniye(const SanalKazazede& s, uint32_t t, Rastgele& r, Canta& canta,
@@ -89,14 +96,14 @@ void SanalSensorler::saniye(const SanalKazazede& s, uint32_t t, Rastgele& r, Can
   while (arizaSirasi_ < s.arizaSayisi && farkMs(t, s.ariza[arizaSirasi_].zamanMs) >= 0) {
     const ArizaOlayi& a = s.ariza[arizaSirasi_++];
     switch (a.tur) {
-      case Ariza::BileklikCikti:
-        if (bileklik_ == Hal::Takili) bileklik_ = Hal::Cikti;
+      case Ariza::BilekCikti:
+        if (bilek_ == Hal::Takili) bilek_ = Hal::Cikti;
         break;
-      case Ariza::SolunumCikti:
-        if (solunum_ == Hal::Takili) solunum_ = Hal::Cikti;
+      case Ariza::ParmakCikti:
+        if (parmak_ == Hal::Takili) parmak_ = Hal::Cikti;
         break;
-      case Ariza::SolunumPilBitti:
-        if (solunum_ == Hal::Takili) solunum_ = Hal::PilBitti;
+      case Ariza::ParmakPilBitti:
+        if (parmak_ == Hal::Takili) parmak_ = Hal::PilBitti;
         break;
       case Ariza::Kipirdama:
         kipirdiyor_ = true;
@@ -107,43 +114,14 @@ void SanalSensorler::saniye(const SanalKazazede& s, uint32_t t, Rastgele& r, Can
   if (kipirdiyor_ && farkMs(t, kipirdamaBitisMs_) >= 0) kipirdiyor_ = false;
   const Fizyoloji f = s.durum(t);
 
-  // Bileklik: saniyede bir okuma.
-  if (bileklik_ != Hal::Takilmadi) {
-    BileklikOkuma o;
-    o.zamanMs = t;
-    o.temas = bileklik_ == Hal::Takili;
-    if (!o.temas) {
-      // deriye değmiyor: değer yok
-    } else if (kipirdiyor_) {
-      o.kipirdama = true;
-      o.kalite = r.aralik(10, 40);
-      o.nabiz = r.aralik(40, 180);
-      o.spo2 = r.aralik(80, 100);
-    } else {
-      o.kalite = r.aralik(80, 95);
-      if (f.nabiz > 0) {
-        o.nabiz = f.nabiz + r.aralik(-2, 2);
-        o.spo2 = f.spo2 + r.aralik(-1, 1);
-        if (o.spo2 > 100) o.spo2 = 100;
-      }
-    }
-    gonder(canta, kazazede, o);
+  // Her cihaz saniyede bir okuma gönderir; pili biten göndermez.
+  uint8_t m[kMesajEnFazlaBayt];
+  if (bilek_ != Hal::Takilmadi) {
+    const BileklikOkuma o = okuma(f, t, bilek_ == Hal::Takili, kipirdiyor_, r);
+    canta.mesajAl(m, bileklikMesaji(canta.kitNo(), kazazede, o, m), t);
   }
-
-  // Solunum sensörü: her nefeste bir okuma, saniyede bir durum okuması.
-  if (solunum_ == Hal::Takili) {
-    if (f.nefes > 0) {
-      const int32_t aralikMs = 60000 / f.nefes;
-      while (farkMs(t, sonrakiNefesMs_) >= 0) {
-        gonder(canta, kazazede, KanulOkuma{sonrakiNefesMs_, true, true});
-        const int32_t sapma = aralikMs / 20;  // %5 oynar
-        sonrakiNefesMs_ += static_cast<uint32_t>(aralikMs + r.aralik(-sapma, sapma));
-      }
-    } else {
-      sonrakiNefesMs_ = t + 1000;  // nefes yeniden başlarsa bir saniye sonra
-    }
-    gonder(canta, kazazede, KanulOkuma{t, true, false});
-  } else if (solunum_ == Hal::Cikti) {
-    gonder(canta, kazazede, KanulOkuma{t, false, false});
+  if (parmak_ == Hal::Takili || parmak_ == Hal::Cikti) {
+    const BileklikOkuma o = okuma(f, t, parmak_ == Hal::Takili, kipirdiyor_, r);
+    canta.mesajAl(m, parmakMesaji(canta.kitNo(), kazazede, o, m), t);
   }
 }

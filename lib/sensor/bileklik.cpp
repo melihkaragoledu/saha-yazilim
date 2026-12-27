@@ -32,6 +32,11 @@ void Bileklik::ekle(const BileklikOkuma& o) {
   if (adet_ > 0 && farkMs(o.zamanMs, sonMs_) < 0) return;  // geç gelen eski okuma
 
   const bool oncekiTemas = adet_ > 0 && sondan(0).temas;
+  // Cihaz bir süre çıkmış ya da kayıptı: eski "nabız var" kararı artık geçerli değil.
+  const bool ara = !oncekiTemas || farkMs(o.zamanMs, sonMs_) > ayar_.kayipMs;
+  if (ara && karar_ == Cevap::Evet && farkMs(o.zamanMs, kararMs_) > ayar_.cikisMs) {
+    karar_ = Cevap::Bilinmiyor;
+  }
   if (o.temas && !oncekiTemas) temasMs_ = o.zamanMs;  // bileklik (yeniden) deriye değdi
 
   tampon_[yaz_] = o;
@@ -96,7 +101,10 @@ SensorDurumu Bileklik::durum(uint32_t simdi) const {
 Cevap Bileklik::nabizVar(uint32_t simdi) const {
   // "Nabız yok", bileklik geçerli bir nabız okuyana kadar kalır (bkz. bileklik.h).
   if (karar_ == Cevap::Hayir) return Cevap::Hayir;
-  if (karar_ == Cevap::Evet && farkMs(simdi, kararMs_) <= ayar_.tutmaMs) return Cevap::Evet;
+  const SensorDurumu d = durum(simdi);
+  int32_t tutma = ayar_.tutmaMs;
+  if (d == SensorDurumu::TemasYok || d == SensorDurumu::Kayip) tutma = ayar_.cikisMs;
+  if (karar_ == Cevap::Evet && farkMs(simdi, kararMs_) <= tutma) return Cevap::Evet;
   return Cevap::Bilinmiyor;
 }
 

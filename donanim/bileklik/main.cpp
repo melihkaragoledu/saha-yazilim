@@ -1,26 +1,22 @@
 // Kazazede bilekliği (XIAO ESP32S3). Bağlantılar ve ağ donanim/README.md'de.
 //
 // Ne yapar:
-//   - Nabız sensöründen (MAX30102) saniyede 50 ölçüm alır. Saniyede bir nabzı, oksijeni ve
-//     sinyalin kalitesini bulur (lib/sensor/ppg.h), merkeze gönderir.
-//   - Kanüldeki (ya da maskedeki) iki termistörün gerilimini (ADS1115) saniyede 20 kez okur: burundaki A0'da,
-//     ağızdaki A1'de (elektronik ekibinin kararı, 11 Aralık 2026). Hangisi nefes bulursa
-//     merkeze gönderilir; saniyede bir de "takılı mı" gider (lib/sensor/ntc.h). Ağzından
-//     nefes alan kazazede böylece "nefes yok" görünmez. İkisi aynı nefesi bulursa merkez
-//     tek nefes sayar: 0,6 saniyeden yakın iki nefes bir nefestir (lib/sensor/kanul.h).
+//   - Nabız sensöründen (MAX30102) saniyede 50 ölçüm alır. Saniyede bir nabzı ve sinyalin
+//     kalitesini bulur (lib/sensor/ppg.h), merkeze gönderir.
+//   - Oksijen parmaktaki cihazdan gelecek. Cihaz henüz seçilmedi: bağlantısı burada yok.
+//     Seçilince okuması parmakMesaji ile gönderilir (lib/haber/mesaj.h).
 //   - Düğmeye basılınca merkeze "düğme" mesajı gönderir: bu kazazedenin ziyareti başlar.
 //     Motor kısa titrer; personel basıldığını anlar.
 //   - Merkezden saniyede bir gelen rengi ve değerleri ekranda, rengi LED'lerde gösterir.
 //     Bu kazazede sıradakiyse LED'ler yanıp söner (lib/desen/desen.h).
 //   - Merkezden 5 saniye haber gelmezse renk gösterilmez: eski renk yanıltabilir.
 //
-// Kararları (nabız var mı, nefes alıyor mu, renk) merkez verir; bileklik yalnız ölçer ve
+// Kararları (nabız var mı, renk) merkez verir; bileklik yalnız ölçer ve
 // gösterir. Kodda bekleme (delay) yok: loop() her turda işlere bakar, zamanı gelmeyeni
 // atlar. Böylece nabız sensörünün ölçümleri kaçmaz: SparkFun kütüphanesi sensörden okuduğu
 // ölçümlerin en son 4'ünü saklar (50 ölçüm/sn'de 80 ms), loop()'un bir turu bundan kısa
 // sürmeli. En uzun iş ekranı çizmek: bütün ekran değişince yaklaşık 40 ms.
 
-#include <Adafruit_ADS1X15.h>
 #include <Arduino.h>
 #include <MAX30105.h>
 #include <Wire.h>
@@ -32,19 +28,14 @@
 #include "bileklik_donanimi.h"
 #include "desen.h"
 #include "mesaj.h"
-#include "ntc.h"
 #include "ppg.h"
 
 namespace {
 
 MAX30105 nabizSensoru;  // MAX30102 de bu sınıfla kullanılır
-Adafruit_ADS1115 adc;
 bool nabizSensoruVar = false;
-bool adcVar = false;
 
 Ppg ppg;
-NtcNefes burun;  // A0: burundaki termistör
-NtcNefes agiz;   // A1: ağızdaki termistör
 BileklikIsigi isik;
 
 // Merkezden gelen son durum.
@@ -60,7 +51,6 @@ BileklikOkuma sonOkuma;  // nabız sensörünün son okuması
 uint32_t isikToplami = 0;
 int isikAdedi = 0;
 
-uint32_t ntcMs = 0;      // termistörün son okunduğu an
 uint32_t saniyeMs = 0;   // saniyede bir yapılan işlerin son zamanı
 bool basildi = false;    // düğmeye en az bir kez basıldı
 uint32_t basisMs = 0;    // düğmeye en son basıldığı an
@@ -80,28 +70,6 @@ void nabizSensorunuOku() {
     isikToplami += kizilotesi;
     ++isikAdedi;
     nabizSensoru.nextSample();
-  }
-}
-
-// Kanül takılı: iki termistörden en az biri takılı.
-bool kanulTakili() { return burun.takili() || agiz.takili(); }
-
-void termistorleriOku(uint32_t simdi) {
-  if (simdi - ntcMs < 50) return;  // saniyede 20 kez
-  ntcMs = simdi;
-  float burunGerilimi = 3.3f;  // ADS1115 yoksa jaklar boş sayılır
-  float agizGerilimi = 3.3f;
-  if (adcVar) {
-    burunGerilimi = adc.computeVolts(adc.readADC_SingleEnded(0));
-    agizGerilimi = adc.computeVolts(adc.readADC_SingleEnded(1));
-  }
-  const bool burundaNefes = burun.ornekEkle(burunGerilimi);
-  const bool agizdaNefes = agiz.ornekEkle(agizGerilimi);
-  if (burundaNefes || agizdaNefes) {  // bir nefes bitti
-    KanulOkuma k;
-    k.takili = kanulTakili();
-    k.nefes = true;
-    merkezeGonder(mesaj, solunumMesaji(kKitNo, kKazazedeNo, k, mesaj));
   }
 }
 
@@ -170,7 +138,9 @@ void ekraniCiz(uint32_t simdi) {
 
   // Değerler merkezin hesapladığı değerlerdir (renk de bunlardan çıkar). "-": bilinmiyor.
   char s[48];
-  if (guncel && durum.nabiz >= 0) {
+  if (guncel && durum.nabizVar == Cevap::Hayir) {
+    std::snprintf(s, sizeof s, "Nabız yok");
+  } else if (guncel && durum.nabiz >= 0) {
     std::snprintf(s, sizeof s, "Nabız %d /dk", durum.nabiz);
   } else {
     std::snprintf(s, sizeof s, "Nabız -");
@@ -184,27 +154,18 @@ void ekraniCiz(uint32_t simdi) {
   }
   satirYaz(1, s);
 
-  if (guncel && durum.nefesAliyor == Cevap::Hayir) {
-    std::snprintf(s, sizeof s, "Nefes yok");
-  } else if (guncel && durum.nefesHizi >= 0) {
-    std::snprintf(s, sizeof s, "Nefes %d /dk", durum.nefesHizi);
-  } else {
-    std::snprintf(s, sizeof s, "Nefes -");
-  }
-  satirYaz(2, s);
-
-  // Sensörler: personel takarken neyin eksik olduğunu görür.
-  if (!sonOkuma.temas && !kanulTakili()) {
-    satirYaz(3, "Hiçbir sensör yok");
-  } else if (!sonOkuma.temas) {
-    satirYaz(3, "Sensör değmiyor");
-  } else if (!kanulTakili()) {
-    satirYaz(3, "Kanül/maske yok");
+  // Cihazlar: personel takarken neyin eksik olduğunu görür. Parmağın durumu merkezden gelir.
+  if (!sonOkuma.temas) {
+    satirYaz(2, "Bileğe değmiyor");
   } else if (sonOkuma.kipirdama) {
-    satirYaz(3, "Sinyal bekleniyor");
+    satirYaz(2, "Sinyal bekleniyor");
   } else {
-    satirYaz(3, "");
+    satirYaz(2, "");
   }
+  const bool parmakVar = durum.parmak == SensorDurumu::Okuyor ||
+                         durum.parmak == SensorDurumu::Gecerli ||
+                         durum.parmak == SensorDurumu::Kararsiz;
+  satirYaz(3, guncel && !parmakVar ? "Parmak cihazı yok" : "");
 
   if (guncel && ziyarette) {
     std::snprintf(s, sizeof s, "Pil %%%d  Ziyarette", pilYuzdesi());
@@ -220,9 +181,6 @@ void saniyedeBir(uint32_t simdi) {
 
   sonOkuma = ppg.okuma();
   merkezeGonder(mesaj, bileklikMesaji(kKitNo, kKazazedeNo, sonOkuma, mesaj));
-  KanulOkuma k;  // nefes yok, yalnız "takılı mı"
-  k.takili = kanulTakili();
-  merkezeGonder(mesaj, solunumMesaji(kKitNo, kKazazedeNo, k, mesaj));
 
   ekraniCiz(simdi);
 
@@ -233,11 +191,9 @@ void saniyedeBir(uint32_t simdi) {
   isikAdedi = 0;
 
   // Bilgisayara bağlıyken ölçümler izlenebilir (pio device monitor).
-  Serial.printf("nabız %d kalite %d temas %d ışık %d kıpırdama %d spo2 %d | burun %d %.2f °C "
-                "ağız %d %.2f °C | ağ %d\n",
+  Serial.printf("nabız %d kalite %d temas %d ışık %d kıpırdama %d spo2 %d | ağ %d\n",
                 sonOkuma.nabiz, sonOkuma.kalite, sonOkuma.temas, ortalamaIsik,
-                sonOkuma.kipirdama, sonOkuma.spo2, burun.takili(), burun.sicaklik(),
-                agiz.takili(), agiz.sicaklik(), agaBagli());
+                sonOkuma.kipirdama, sonOkuma.spo2, agaBagli());
 }
 
 }  // namespace
@@ -256,13 +212,6 @@ void setup() {
   } else {
     Serial.println("MAX30102 bulunamadı");
   }
-  adcVar = adc.begin(0x48, &Wire);
-  if (adcVar) {
-    adc.setGain(GAIN_ONE);                    // ±4,096 V
-    adc.setDataRate(RATE_ADS1115_860SPS);     // okuma 2 ms sürmesin
-  } else {
-    Serial.println("ADS1115 bulunamadı");
-  }
 
   agiBaslat();
 }
@@ -270,7 +219,6 @@ void setup() {
 void loop() {
   const uint32_t simdi = millis();
   nabizSensorunuOku();
-  termistorleriOku(simdi);
   mesajlariAl(simdi);
   dugmeyeBak(simdi);
   ledleriGuncelle(simdi);

@@ -24,7 +24,7 @@
 //     (bileklik.h): kazazede kıpırdadı diye yanlış "nabız yok" çıkmaz.
 //   - Oksijen (SpO2): kırmızı ve kızılötesi dalganın oranından (R), elektronik kaynaklarda
 //     sık verilen yaklaşık formülle: SpO2 = 110 - 25 × R. Bu sensör için kalibre edilmedi;
-//     renge girmez, yalnız kayda girer.
+//     renge girmez: renk için oksijen parmaktaki cihazdan gelir.
 // Sınırlar PpgAyarlari'nda; donanım gelince gerçek sinyalle denenip ayarlanacak.
 
 #pragma once

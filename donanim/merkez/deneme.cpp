@@ -5,7 +5,7 @@
 // Ağ açılmaz, gerçek kayıtlara dokunulmaz (kit.bin, olay_001.bin...): "Eski olaylar"
 // sayfası için dört örnek olay geçici bir klasöre yazılır, kapanınca silinir.
 //
-// Olay boş tabloyla başlar, gerçek hızda ilerler, 20. dakikada (ATT geldi) durur.
+// Olay boş tabloyla başlar, gerçek hızda ilerler, 25. dakikada (ATT geldi) durur.
 //   - Tablodaki "DENEME" yazısına dokununca ya da sağ ok tuşuyla: 1 dakika ileri. Arada biri
 //     için çağrı çıkarsa ("İLK GİDİLECEK H05") tam o anda durur, çağrı kaçmaz.
 //   - Yeni olay → Evet: süren örnek olay arşive geçer, deneme baştan başlar.

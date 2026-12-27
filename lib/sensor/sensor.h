@@ -8,9 +8,9 @@
 enum class SensorDurumu {
   BagliDegil,  // hiç okuma gelmedi: sensör takılmadı ya da eşleşmedi
   Okuyor,      // okuma geliyor, karar için henüz yeterli değil
-  Gecerli,     // karar verildi (ör. "nabız var", "nabız yok", nefes hızı ölçüldü)
-  Kararsiz,    // okuma geliyor ama güvenilmez: kıpırdama ya da zayıf sinyal (sadece bileklik)
-  TemasYok,    // sensör yerinde değil: bileklik deriye değmiyor ya da kanül burunda değil
+  Gecerli,     // karar verildi ("nabız var" ya da "nabız yok")
+  Kararsiz,    // okuma geliyor ama güvenilmez: kıpırdama ya da zayıf sinyal
+  TemasYok,    // cihaz yerinde değil: deriye değmiyor
   Kayip        // bir süredir okuma gelmiyor: menzil dışı ya da pil bitti
 };
 

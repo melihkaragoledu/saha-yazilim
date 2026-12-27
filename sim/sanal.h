@@ -1,10 +1,9 @@
 // Sanal kazazede: simülatörde kazazedenin gerçek durumu ve sensörlerinin gönderdiği
 // sahte okumalar. Yalnız bilgisayarda kullanılır; ESP32'ye girmez.
 //
-// Sensörlerin gerçek sınıfları (Bileklik, Kanul) burada üretilen okumaları alır;
+// Cihazların gerçek sınıfı (Bileklik) burada üretilen okumaları alır;
 // yani simülatör, donanım gelince sürücülerin yapacağı işi taklit eder:
-//   - Bileklik saniyede bir okuma gönderir: temas, kıpırdama, kalite, nabız, oksijen.
-//   - Solunum sensörü saniyede bir durum okuması ve her nefeste bir okuma gönderir.
+// bilek ve parmak cihazı saniyede birer okuma gönderir: temas, kıpırdama, kalite, nabız, oksijen.
 
 #pragma once
 
@@ -30,12 +29,11 @@ class Rastgele {
 
 // Kazazedenin gerçek durumu: sensörlerin ölçmeye çalıştığı.
 struct Fizyoloji {
-  int nefes = 16;            // dakikadaki nefes; 0 = nefes yok
-  int nabiz = 85;            // dakikadaki nabız; 0 = nabız yok
-  int spo2 = 98;             // oksijen yüzdesi
+  int nabiz = 85;  // dakikadaki nabız; 0 = nabız yok
+  int spo2 = 98;   // oksijen yüzdesi
 };
 
-// Durum basMs ile bitisMs arasında hedefe doğru değişir: sayılar doğrusal kayar. basMs == bitisMs ani değişimdir (ör. nefesin durması).
+// Durum basMs ile bitisMs arasında hedefe doğru değişir: sayılar doğrusal kayar. basMs == bitisMs ani değişimdir (ör. nabzın durması).
 struct Degisim {
   uint32_t basMs = 0;
   uint32_t bitisMs = 0;
@@ -44,10 +42,10 @@ struct Degisim {
 
 // Sensörün başına gelen sorun.
 enum class Ariza {
-  BileklikCikti,    // kayış gevşedi: bileklik deriye değmiyor (personel takana kadar)
-  SolunumCikti,     // solunum sensörü yerinden çıktı (personel takana kadar)
-  SolunumPilBitti,  // solunum sensörü okuma göndermiyor (personel değiştirene kadar)
-  Kipirdama         // kazazede kıpırdıyor: bileklik okumaları bozuk (sureMs boyunca)
+  BilekCikti,     // bilek cihazı deriye değmiyor (personel takana kadar)
+  ParmakCikti,    // parmak cihazı çıktı (personel takana kadar)
+  ParmakPilBitti, // parmak cihazı okuma göndermiyor (personel değiştirene kadar)
+  Kipirdama       // kazazede kıpırdıyor: okumalar bozuk (sureMs boyunca)
 };
 
 struct ArizaOlayi {
@@ -68,6 +66,7 @@ struct SanalKazazede {
   int degisimSayisi = 0;
   ArizaOlayi ariza[kEnFazlaAriza];
   int arizaSayisi = 0;
+  bool parmakYarali = false;     // parmak cihazı takılamıyor
   uint8_t oyku = 0;              // personelin ilk ziyarette işaretlediği olay (değerlerin toplamı)
 
   // t anındaki gerçek durum.
@@ -80,13 +79,13 @@ struct SanalKazazede {
 // Kazazedenin üzerindeki sensörler: takılı mı, çıktı mı; her saniye okuma gönderirler.
 class SanalSensorler {
  public:
-  void bileklikVeSolunumTak(uint32_t t);
-  bool bileklikTakili() const { return bileklik_ != Hal::Takilmadi; }
+  void cihazlariTak(const SanalKazazede& s);
+  bool takildi() const { return bilek_ != Hal::Takilmadi; }
 
   // Yerinden çıkmış ya da pili bitmiş sensör var mı? Personel başına gelince görür.
   bool sorunVar() const;
   // Personel sorunlu sensörleri yerine takar ya da değiştirir.
-  void duzelt(uint32_t t);
+  void duzelt();
 
   // t anının arızalarını uygular; sensörlerin bu saniyedeki okumalarını mesaj olarak
   // çantaya gönderir. kazazede: sensörlerin taşıdığı kazazede numarası (bilekliğin yeri).
@@ -95,10 +94,9 @@ class SanalSensorler {
  private:
   enum class Hal { Takilmadi, Takili, Cikti, PilBitti };
 
-  Hal bileklik_ = Hal::Takilmadi;
-  Hal solunum_ = Hal::Takilmadi;
+  Hal bilek_ = Hal::Takilmadi;
+  Hal parmak_ = Hal::Takilmadi;
   int arizaSirasi_ = 0;            // uygulanan arıza sayısı
   uint32_t kipirdamaBitisMs_ = 0;  // kıpırdama sürüyorsa bitişi
   bool kipirdiyor_ = false;
-  uint32_t sonrakiNefesMs_ = 0;
 };

@@ -91,7 +91,7 @@ sh ~/triyaj-yazilim/donanim/merkez/deneme.sh
 ```
 
 Açık olan merkez programı kapanır, ekrana 10 sanal kazazede gelir (simülatörün öncelik
-senaryosu; tablo boş başlar, ATT 20. dakikada gelir). **Değerler gerçek ölçüm değildir:** her sayfada ve QR'da
+senaryosu; tablo boş başlar, ATT 25. dakikada gelir). **Değerler gerçek ölçüm değildir:** her sayfada ve QR'da
 "DENEME · ÖRNEK VERİ" yazar. Wi-Fi ağı gerekmez, `kit.bin` kaydı değişmez.
 
 - "DENEME · ÖRNEK VERİ" yazısının altında örnek olay başlayalı geçen süre yazar. Yazıya

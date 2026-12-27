@@ -14,10 +14,11 @@
 //     0     sürüm (kKayitSurumu)
 //     1     yaş grubu seçildi mi
 //     2     ziyaret bitti mi
-//     3     nefes yok görüldü mü
+//     3     nabız bir kez "yok" görüldü mü
 //     4     yaş grubu
-//     5     sıranın bilgileri (akis.h), değerlerin toplamı: 1 son ziyarette nefes yoktu,
-//           2 nefes vardı, 4 nabız vardı
+//     5     sıranın bilgileri (akis.h), değerlerin toplamı: 1 son ziyarette nabız yoktu,
+//           2 nabız vardı, 4 bilek sorunu görüldü, 8 parmak sorunu görüldü, 16 nabız 15
+//           dakikadır yok
 //     6     olay (düşme, yanık...; değerlerin toplamı, bkz. akis.h)
 //     7     ziyaret rengi
 //     8-11  son ziyaretin bittiği an (ms)
@@ -27,13 +28,11 @@
 //     0-3   parçanın ilk dakikasının bittiği an (ms); sonrakiler 60'ar saniye arayla
 //     4     dakika sayısı
 //     sonra her dakika kDakikaBayt bayt:
-//       0   nefes
-//       1   nabız
-//       2   oksijen
-//       3   nefes yok
-//       4   nabız yok
-//       5   renk
-// 2 saatlik kayıt (120 dakika) 738 bayt tutar.
+//       0   nabız
+//       1   oksijen
+//       2   nabız yok
+//       3   renk
+// 2 saatlik kayıt (120 dakika) 498 bayt tutar.
 // Saklanmayanlar: sensörlerin anlık değerleri (açılışta sensörler yeniden okur) ve
 // sürmekte olan dakika (açılışta yeni parça başlar).
 //
@@ -42,10 +41,10 @@
 //   - Olay özeti: en üstte morlar ayrı yazılır: kaç dakikadır yaşam belirtisi yok. START'ta
 //     çok yaralı varken sıra önce kırmızılarındır, ekip yeterliyse kalbi durana hemen
 //     bakılır; buna ATT karar verir. Altında gitme sırası, renk renk: kırmızı, belirsiz,
-//     sarı, yeşil. Kırmızılarda önce şu an nefesi ya da nabzı olmayan, sonra nefesi bir kez
+//     sarı, yeşil. Kırmızılarda önce şu an nabzı olmayan, sonra nabzı bir kez
 //     durmuş olan gelir; gerisi bileklik numarasıyla. Belirsizin kırmızıdan sonra gelmesi
 //     proje kararı (sıradaki kazazede ile aynı).
-//   - Kazazede: QR oluştuğu andaki son değerler, olay (düşme, yanık...), sensör sorunları,
+//   - Kazazede: QR oluştuğu andaki son değerler, olay (düşme, yanık...), cihaz sorunları,
 //     takip süresi ve değişim: 30, 20, 10, 5 dakika önceki ve son dakikanın ortalamaları.
 // Metin en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında
 // daha uzun metnin kareleri 1 piksele düşer, telefon okuyamaz. Testler denetler.
@@ -64,11 +63,11 @@ int kazazedeKodu(int kitNo, int bileklik, char* yazi, int boyut);
 // --- Kalıcı bellek ---
 
 // 1: değerler bitlerle sıkıştırılıyordu; 2: bilinç vardı; 3: göz maskesi vardı;
-// 4: göz tepkisi vardı.
-constexpr uint8_t kKayitSurumu = 5;
+// 4: göz tepkisi vardı; 5: nefes vardı.
+constexpr uint8_t kKayitSurumu = 6;
 constexpr int kBaslikBayt = 13;
 constexpr int kParcaBaslikBayt = 5;
-constexpr int kDakikaBayt = 6;
+constexpr int kDakikaBayt = 4;
 // En kötü durumda her dakika ayrı parçadır.
 constexpr int kKayitEnFazlaBayt = kBaslikBayt + Gecmis::kKapasite * (kParcaBaslikBayt + kDakikaBayt);
 

@@ -4,27 +4,25 @@
 // ünitesi ilkini gösterir ("H-03'e git") ve titreşir. Ekran çizmez; bilgisayarda test
 // edilir.
 //
-// Nabzı, oksijeni ve nefesi sensörler sürekli ölçer: personel belli aralıklarla dolaşmaz,
-// yalnız bir sebep varsa çağrılır.
+// Nabzı ve oksijeni cihazlar sürekli ölçer: personel belli aralıklarla dolaşmaz, yalnız bir
+// sebep varsa çağrılır.
 //
 // Sebepler, önem sırasıyla:
-//   1. Nefesi durdu: son ziyaretten sonra nefesi durdu. Renge bakılmaz: zaten kırmızı olan
+//   1. Nabzı durdu: son ziyaretten sonra nabzı durdu. Renge bakılmaz: zaten kırmızı olan
 //      kazazedenin rengi değişmez, ama personel yine hemen çağrılır.
-//   2. Nabzı durdu: son ziyaretten sonra nabzı durdu. 1. sebep gibi.
-//   3. Kötüleşti: rengi son ziyaretten beri kötüleşti (yeşilden sarıya ya da kırmızıya;
-//      sarıdan, belirsizden ya da mordan kırmızıya) ya da mor oldu. Mordan kırmızıya dönüş
-//      iyileşmedir ama acildir: yaşam belirtisi geri geldi.
-//   4. Nefes geri geldi: son ziyaret biterken nefes yoktu, şimdi nefes alıyor. Renk
-//      kırmızı kalır (nefesi bir kez duran kırmızıdır), yani kötüleşme görülmez; ama
-//      mordan kırmızıya dönüş gibi acildir.
-//   5. İlk bakış: sensörleri takılı ama ilk ziyareti bitmedi.
-//   6. Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
-//   7. Sensör: bileklik ya da solunum sensörü yerinde değil, kayıp ya da hiç takılmadı.
-//      Sensör yerinde değilken kötüleşme görülemez. Takılı sensör uzun süre ölçemiyorsa da
-//      çağrılır: renk belirsizse ve son ziyaretin üstünden kBelirsizMs geçtiyse.
-// Kırmızıda ilk dört sebep acildir: personel bilekliği sürmekte olan ziyareti bırakıp
-// gitmeyi önerir (kol.h, Uyari). Nefesi ya da nabzı durana mor olsa da acil gidilir: ikisi
-// de durunca personel varmadan mor olur. Aynı sebepte önce kırmızı, sonra belirsiz, sarı,
+//   2. Kötüleşti: rengi son ziyaretten beri kötüleşti (yeşilden sarıya ya da kırmızıya;
+//      sarıdan ya da belirsizden kırmızıya). Kırmızıdan mora dönüş (15 dakikadır nabız yok)
+//      için çağrılmaz: personel nabzın olmadığını biliyor. Bir değer ölçülemediği için sarı
+//      olan kötüleşmiş sayılmaz, 5. sebeple çağrılır.
+//   3. Nabzı geri geldi: son ziyaret biterken nabız yoktu, şimdi var.
+//   4. İlk bakış: cihazları takılı ama ilk ziyareti bitmedi.
+//      Yeni kazazede: personel bakılmamış kazazede olduğunu söyledi ve boş bileklik var.
+//   5. Sensör: bilek ya da parmak cihazı yerinde değil, kayıp ya da ölçemiyor. Takılı cihaz
+//      ölçemiyorsa son ziyaretin üstünden kBelirsizMs geçince çağrılır. Personelin son
+//      ziyarette gördüğü sorun için (ör. parmak yaralı, cihaz takılamıyor) yeniden çağrılmaz;
+//      iki değer de yoksa (renk belirsiz) kBelirsizMs sonra yine çağrılır.
+// Kırmızıda ilk üç sebep acildir: personel bilekliği sürmekte olan ziyareti bırakıp gitmeyi
+// önerir (kol.h, Uyari). Aynı sebepte önce kırmızı, sonra belirsiz, sarı,
 // yeşil, mor; sonra bileklik numarası (H-01 önce). Bir kazazede listede bir kez, en önemli
 // sebebiyle yer alır. Ziyaret her sebepte aynıdır: sensörler kontrol edilir; ziyaret bitince
 // sebep kalkar.
@@ -36,13 +34,10 @@
 //   - Triyaj dinamiktir; durum değişince renk değişir, ör. sarı kırmızıya döner
 //     (StatPearls, "EMS Mass Casualty Triage"): kötüleşen kazazede öne alınır. Bakılmamış
 //     kazazededen de önce alınması proje kararı (8 Aralık 2026).
-//   - Belirsizde 5 dakika: ATT eğitim standardında durumu ağır olana 5 dakikada bir yeniden
-//     bakılır (JEMS, "Trend Alert"); bilgisi eksik kazazede ağır sayılır (proje kararı).
-//   - Göz modülü projeden çıkınca 5 ve 15 dakikalık göz zamanı da kalktı (19 Aralık 2026).
-//   - Nefesi ya da nabzı duran kırmızıya hemen gidilmesi proje kararı (19 Aralık 2026).
-//     Nefesi ya da nabzı baştan beri olmayan için "durdu" denmez: personel onu gördü,
-//     boşuna geri çağrılmaz.
-//   - Nefesi geri gelene hemen gidilmesi proje kararı (11 Aralık 2026).
+//   - 5 dakika: ATT eğitim standardında durumu ağır olana 5 dakikada bir yeniden bakılır
+//     (JEMS, "Trend Alert"); bilgisi eksik kazazede ağır sayılır (proje kararı).
+//   - Nabzı duran ve nabzı geri gelen kırmızıya hemen gidilmesi proje kararı. Nabzı baştan
+//     beri olmayan için "durdu" denmez: personel onu gördü, boşuna geri çağrılmaz.
 
 #pragma once
 
@@ -51,7 +46,7 @@
 #include "akis.h"
 
 // Önem sırasıyla; önce gelen önemli.
-enum class Sebep { NefesDurdu, NabizDurdu, Kotulesti, NefesDondu, IlkBakis, YeniKazazede, Sensor };
+enum class Sebep { NabizDurdu, Kotulesti, NabizDondu, IlkBakis, YeniKazazede, Sensor };
 
 struct SiraOgesi {
   int kazazede = -1;           // kazazedeler dizisindeki yeri (0 = H-01); YeniKazazede'de -1
@@ -59,7 +54,7 @@ struct SiraOgesi {
   Renk renk = Renk::Belirsiz;  // kazazedenin şu anki rengi
 };
 
-// Sensörler takılıyken renk bu kadar süre belirsiz kalırsa personel çağrılır.
+// Takılı cihaz ölçemiyorsa son ziyaretten bu kadar sonra personel çağrılır.
 constexpr int32_t kBelirsizMs = 5 * 60000;
 
 // Kitin kazazedeleri bileklik sırasıyla verilir. bakilmamisVar: personel bakılmamış
@@ -72,12 +67,12 @@ int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint
 // Renk son ziyaretten beri kötüleşti mi?
 bool kotulesti(Renk simdi, Renk onceki);
 
-// Personel sürmekte olan ziyareti bırakıp bu kazazedeye gitmeli mi? Nefesi ya da nabzı durdu,
-// kırmızıya döndü ya da kırmızıda nefesi geri geldi. Burada yazılı: personel bilekliğinin kodu
-// (lib/kol) yalnız buna bakar, sira.cpp'siz de derlenir.
+// Personel sürmekte olan ziyareti bırakıp bu kazazedeye gitmeli mi? Nabzı durdu, kırmızıya
+// döndü ya da kırmızıda nabzı geri geldi. Burada yazılı: personel bilekliğinin kodu (lib/kol)
+// yalnız buna bakar, sira.cpp'siz de derlenir.
 inline bool acilGit(Sebep s, Renk r) {
-  if (s == Sebep::NefesDurdu || s == Sebep::NabizDurdu) return true;  // kırmızı ya da mor
-  return r == Renk::Kirmizi && (s == Sebep::Kotulesti || s == Sebep::NefesDondu);
+  if (s == Sebep::NabizDurdu) return true;
+  return r == Renk::Kirmizi && (s == Sebep::Kotulesti || s == Sebep::NabizDondu);
 }
 
 // Önce gidilecek renk küçük sayı alır: kırmızı 0, belirsiz 1, sarı 2, yeşil 3, mor 4. Sıra
@@ -87,5 +82,6 @@ int renkSirasi(Renk r);
 // Sensör kazazedenin üzerinde ve okuma gönderiyor (kıpırdama sensör sorunu değil).
 bool yerinde(SensorDurumu d);
 
-// Bileklik bir kazazedede: ziyareti bitti ya da sensörlerinden biri üzerinde.
+// Bileklik bir kazazedede: ziyareti bitti, yaş grubu seçildi ya da
+// sensörlerinden biri üzerinde.
 bool kullanimda(const Kazazede& k, uint32_t simdiMs);

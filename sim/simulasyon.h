@@ -37,7 +37,7 @@ struct SimAyarlari {
   uint32_t attMs = 30 * 60000u;          // ATT'nin geldiği an
   int32_t yurumeMs = 15000;              // iki kazazede arası yürüme
   int32_t cevapMs = 4000;                // bir düğmeye basma, yaş grubunu seçme
-  int32_t sensorTakmaMs = 20000;         // bileklik ve solunum sensörünü takma
+  int32_t sensorTakmaMs = 20000;         // bilek ve parmak cihazını takma
   int32_t duzeltmeMs = 10000;            // çıkan sensörü yerine takma
   int32_t enUzunBeklemeMs = 2 * 60000;   // "ölçülüyor" ekranında en çok bu kadar beklenir
   bool uyarideGit = true;                // kırmızı uyarısında ziyareti bırakıp gider

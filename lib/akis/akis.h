@@ -5,26 +5,22 @@
 // kazazedenin kaydına yazar. Ekran çizmez, sensör okumaz: personelin girişlerini ve
 // kazazedenin sensörlerini alır. Bu yüzden bilgisayarda test edilir.
 //
-// Her kazazedenin kendi bilekliği ve solunum sensörü (kanül; burnu yaralıysa maske) var.
-// İkisi ilk ziyarette takılır ve ATT gelene kadar nabzı, oksijeni ve nefesi sürekli ölçer.
-// Personel ölçüm yapmaz.
+// Her kazazedenin iki cihazı var: bilekte bileklik (nabız), parmakta parmak cihazı (oksijen).
+// İkisi ilk ziyarette takılır ve ATT gelene kadar sürekli ölçer. Personel ölçüm yapmaz.
 //
 // Bir ziyaretin ekranları, sırasıyla:
 //   1. Tür: yetişkin / çocuk / bebek. Sadece ilk ziyarette sorulur. Yanlış seçildiyse
 //      personel sonraki ekranlardan birinde (ya da sonraki bir ziyarette) yeniden sordurur;
 //      seçince ziyaret kaldığı yerden sürer.
-//   2. Sensörleri tak: bileklik ve solunum sensörü. İkisinden de okuma gelince ekran
-//      kendiliğinden geçer; sensörler zaten okuma gönderiyorsa hiç gösterilmez.
-//   3. Ölçülüyor: renk için sensör değeri bekleniyor. Personel sensörlere bakar.
+//   2. Cihazları tak. İkisinden de okuma gelince ekran kendiliğinden geçer; cihazlar zaten
+//      okuma gönderiyorsa hiç gösterilmez.
+//   3. Ölçülüyor: renk için değer bekleniyor. Personel cihazlara bakar.
 //   4. Bitti: sonuç kazazedenin kaydına yazıldı.
 //
-// Renk belli olunca ziyaret biter. İlk ziyarette renk kırmızı çıkarsa (ör. sensör "nefes
-// yok" dedi) öteki değerler beklenmez (START: "etiketle ve geç"). Tekrar ziyaret en az
-// kTekrarEnAzMs sürer: sensörlerin son 10 saniyesi personel yanındayken ölçülmüş olur,
-// personel bu sırada sensörlere bakar, gerekirse yaş grubunu düzeltir.
-//
-// Ziyaret sürerken renk yalnız sensörlerin o anki değerleriyle verilir, önceki ziyaretin
-// değerleriyle verilmez. Sensör o an emin değilse ya da yerinde değilse ziyaret bekler.
+// Renk belli olunca ziyaret biter. İlk ziyarette renk kırmızı çıkarsa öteki değer
+// beklenmez (START: "etiketle ve geç"). Bir değer gelir, öteki kTekDegerMs içinde gelmezse
+// (ör. parmak yaralı, cihaz takılamıyor) o değer "ölçülemedi" sayılır, ziyaret biter. Tekrar
+// ziyaret en az kTekrarEnAzMs sürer: personel bu sırada cihazlara bakar.
 //
 // Personel "atla" derse ziyaret o an biter; o ana kadar bilinenler kayda yazılır.
 
@@ -33,7 +29,6 @@
 #include <cstdint>
 
 #include "bileklik.h"
-#include "kanul.h"
 #include "triyaj.h"
 
 // Değerler ATT gelene kadar 1 dakikalık pencerelerle kaydedilir (danışman).
@@ -42,13 +37,25 @@ constexpr int32_t kDakikaMs = 60000;
 // Tekrar ziyaretin en kısa süresi (proje kararı).
 constexpr int32_t kTekrarEnAzMs = 10000;
 
+// Ziyarette bir değer geldikten sonra öteki bu kadar beklenir (proje kararı).
+constexpr int32_t kTekDegerMs = 30000;
+
+// Nabız bu kadar süre kesintisiz yoksa renk mor olur (süreyi doktor söyledi, Aralık 2026).
+constexpr int32_t kMorMs = 15 * 60000;
+
+// Renk hemen değişir. Değer tam sınırda oynarken personel durmadan çağrılmasın diye: kırmızı
+// görülen kazazede ancak bu kadar süre kırmızı kalmazsa "düzeldi" sayılır (proje kararı).
+constexpr int32_t kDuzelmeMs = 2 * 60000;
+
+// Aynı sebeple: personel gelene kadar renk düzeldiyse ziyarete son bir dakikanın en kötü
+// rengi yazılır (proje kararı).
+constexpr int32_t kKotuRenkMs = 60000;
+
 // Kazazedenin bir dakikalık kaydı.
 struct DakikaKaydi {
   uint32_t bitisMs = 0;        // dakikanın bittiği an
-  int16_t nefes = -1;          // bu dakikada biten solunum dakikasının nefes sayısı; -1 = yok
   int16_t nabiz = -1;          // dakikanın ortalama nabzı; -1 = bilinmiyor
   int16_t spo2 = -1;           // dakikanın ortalama oksijeni; -1 = bilinmiyor
-  bool nefesYok = false;       // dakikanın bir anında "nefes yok" vardı
   bool nabizYok = false;       // dakikanın bir anında "nabız yok" vardı
   Renk renk = Renk::Belirsiz;  // dakikanın sonundaki renk
 };
@@ -75,61 +82,63 @@ class Gecmis {
 
 // Sürmekte olan dakikanın toplamları; kazazedeGuncelle doldurur.
 struct DakikaToplami {
-  bool basladi = false;     // sensörlerden ilk okuma geldi, dakikalar sayılıyor
-  uint32_t basMs = 0;       // sürmekte olan dakikanın başı
-  int solunumDakikasi = 0;  // solunum sensörünün kayda geçen son dakikası (dakikaSayisi)
+  bool basladi = false;  // cihazlardan ilk okuma geldi, dakikalar sayılıyor
+  uint32_t basMs = 0;    // sürmekte olan dakikanın başı
   long nabizToplam = 0;
   int nabizAdet = 0;
   long spo2Toplam = 0;
   int spo2Adet = 0;
   bool nabizYok = false;
-  bool nefesYok = false;
 };
 
-// Renk titremesi önlemi. Değer normal sınıra çok yakınsa sensörün küçük oynaması rengi
-// saniyeler içinde gidip getirir (simülatörde nabzı tam 100 olan kazazedede 30 dakikada 124
-// değişim). Ziyaretten sonra sensörlerle değişen renk ancak kRenkBeklemeMs boyunca farklı
-// kalırsa kabul edilir. "Nefes yok" ve "nabız yok" beklemez. Süre proje kararı; danışman değiştirebilir.
-constexpr int32_t kRenkBeklemeMs = 30000;
+// Bir değerin gelmesi nasıl kesildi? Personele ipucu: cihaz çıkarılınca değer aniden kesilir,
+// durum kötüleşirken önce azalır. Kesin değildir, rengi etkilemez: nabız aniden de durabilir.
+enum class Kesilme { Yok, Aniden, Azalarak };
 
-// kazazedeGuncelle doldurur; kazazedeKarari kullanır.
-struct RenkFiltresi {
-  bool var = false;        // kabul edilmiş bir karar var
-  Karar kabul{};           // kabul edilen karar
-  DegerDurumlari degerler{};  // o karardaki değerlerin durumu; renkle birlikte değişir
-  bool farkli = false;     // anlık karar kabul edilenden farklı
-  uint32_t farkBasMs = 0;  // ne zamandan beri farklı
+// Bir değerin (nabız ya da oksijen) izi; kazazedeGuncelle doldurur.
+struct DegerIzi {
+  int son = -1;  // bilinen son değer; -1 = hiç ölçülmedi
+  Kesilme kesilme = Kesilme::Yok;
 };
 
-// Bir kazazedenin çanta ünitesindeki kaydı ve sensörleri.
+// Bir kazazedenin çanta ünitesindeki kaydı ve cihazları.
 struct Kazazede {
   bool turSecildi = false;  // yaş grubu (bulgular.yas) seçildi mi?
-  // Sensörlerden bilinen son bulgular.
-  Bulgular bulgular;
-  bool nefesYokGoruldu = false;  // bir kez "nefes yok" görüldü: kırmızı kalır
-  bool olculdu = false;          // en az bir ziyaret bitti
-  uint32_t sonZiyaretMs = 0;     // son ziyaretin bittiği zaman
+  Bulgular bulgular;        // şu anki bulgular; kazazedeGuncelle saniyede bir yeniler
+  bool olculdu = false;       // en az bir ziyaret bitti
+  uint32_t sonZiyaretMs = 0;  // son ziyaretin bittiği zaman
   // Son ziyaret bittiğindeki renk: sıra, kötüleşmeyi buna göre anlar. Kırmızı görülen
   // kazazede sonradan düzelirse sarı olur: yeniden kırmızı olunca personel yine çağrılır.
   Renk ziyaretRengi = Renk::Belirsiz;
-  // Son ziyaret biterken nefes yoktu: nefes geri gelirse sıra hemen gönderir (sira.h).
-  bool ziyaretteNefesYok = false;
-  // Son ziyaret biterken ya da ondan sonra nefes (nabız) görüldü. Sonra yok olursa "durdu"
-  // demektir: sıra hemen gönderir (sira.h). Hiç nefes almayan için "durdu" denmez; nefesi de
-  // nabzı da hiç görülmeyen kazazede kendiliğinden mor olunca da personel çağrılmaz, çünkü
-  // personel onu öyle gördü. Bu üç bilgi kayda yazılır.
-  bool nefesVardi = false;
+  // Son ziyaret biterken nabız yoktu: geri gelirse sıra hemen gönderir (sira.h).
+  bool ziyaretteNabizYok = false;
+  // Son ziyaret biterken ya da ondan sonra nabız görüldü. Sonra yok olursa "durdu" demektir:
+  // sıra hemen gönderir. Nabzı baştan beri olmayan için "durdu" denmez, personel onu öyle gördü.
   bool nabizVardi = false;
-  Bileklik bileklik;             // nabız ve oksijen
-  Kanul solunum;                 // solunum sensörü
-  uint8_t oyku = 0;              // olay (düşme, yanık...): olay değerlerinin toplamı; rengi etkilemez, kayda girer
-  Gecmis gecmis;                 // dakika kayıtları
-  DakikaToplami dakika;          // sürmekte olan dakika
-  RenkFiltresi renkFiltresi;     // renk titremesi önlemi
+  bool nabizDurduGoruldu = false;  // nabız bir kez "yok" görüldü; bilgi olarak QR'a yazılır
+  bool nabizsizUzun = false;       // nabız kMorMs süredir yok: mor. Nabız gelene kadar kalır
+  // Personel bu cihazın ölçmediğini son ziyarette gördü (ör. parmak yaralı): yeniden
+  // çağrılmaz. Yarıda bırakılan ziyarette ve iki değer de yokken işaretlenmez. Cihaz
+  // ölçmeye başlayınca silinir. Bu bilgiler kayda yazılır.
+  bool bilekSorunuGoruldu = false;
+  bool parmakSorunuGoruldu = false;
+  Bileklik bileklik;  // bilekteki cihaz: nabız
+  Bileklik parmak;    // parmaktaki cihaz: oksijen; nabzı yalnız bilek cihazını denetler
+  uint8_t oyku = 0;   // olay (düşme, yanık...): olay değerlerinin toplamı; rengi etkilemez, kayda girer
+  Gecmis gecmis;         // dakika kayıtları
+  DakikaToplami dakika;  // sürmekte olan dakika
+  DegerIzi nabizIzi;
+  DegerIzi oksijenIzi;
+  bool nabizsiz = false;       // nabız şu an yok, süresi sayılıyor
+  uint32_t nabizsizBasMs = 0;
+  Renk kotuRenk = Renk::Belirsiz;  // son kKotuRenkMs içindeki en kötü renk
+  uint32_t kotuRenkMs = 0;         // en son ne zaman görüldü
+  bool duzeliyor = false;      // kırmızı görülmüştü, şu an değil (kDuzelmeMs)
+  uint32_t duzelmeBasMs = 0;
 };
 
 // Olay (kodda "oyku"): personelin gördüğü ya da duyduğu, ATT'nin bilmesi gereken olay. Rengi
-// etkilemez (danışman: renk olaya değil üç değere bakar); kayda ve QR'a girer. Personel
+// etkilemez (danışman: renk olaya değil iki değere bakar); kayda ve QR'a girer. Personel
 // kol ünitesinden istediği an işaretler ya da kaldırır (ekranı 9. adımda). Liste öneri;
 // danışman değiştirebilir.
 enum class Oyku : uint8_t { Dusme, KafaCarpmasi, Bayilma, Enkaz, Yanik };
@@ -152,32 +161,33 @@ inline void oykuYaz(Kazazede& k, Oyku o, bool var) {
 }
 
 // Çanta ünitesi her kazazede için saniyede bir çağırır:
-//   - Sensörlerin bilinen değerlerini kazazedenin kaydına yazar; sensör o an emin
-//     değilse kayıttaki değer kalır.
-//   - Her dakikanın sonunda dakika kaydını ekler. Dakikalar sensörlerden ilk okuma
-//     gelince başlar. Nabız ve oksijen dakikanın ortalamasıdır (saniyede bir alınan
-//     değerlerin). Nefes, solunum sensörünün bu dakikada biten dakikasından gelir;
-//     iki saat farklı başladığı için bir dakikaya kadar geriden gelebilir.
+//   - Bulguları, nabızsız geçen süreyi ve kesilme ipuçlarını yeniler.
+//   - Her dakikanın sonunda dakika kaydını ekler. Dakikalar cihazlardan ilk okuma gelince
+//     başlar. Nabız ve oksijen dakikanın ortalamasıdır (saniyede bir alınan değerlerin).
 //   - Çağrılar bir süre kesilirse aradaki dakikalar boş kayıtla girer.
-//   - Renk titremesi önlemini işletir (RenkFiltresi).
 void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs);
 
-// Kazazedenin şu anki bulguları: kayıttakiler, sensörlerin bilinen değerleriyle.
+// Kazazedenin şu anki bulguları. Nabız bilekten, oksijen parmaktan. Bilek nabız bulamıyor ama
+// parmak buluyorsa nabız durmamıştır, bilek cihazı kaymıştır: nabız "bilinmiyor" olur.
+// Bilek cihazı yerinde değilken parmaktaki nabız kaybolursa nabız "yok" sayılır.
 Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs);
 
-// Kazazedenin şu anki rengi: kayıttaki bulgular, sensörlerin bilinen değerleriyle.
-// İlk ziyaret bittikten sonra sensörle gelen değişim kRenkBeklemeMs sürünce görünür;
-// o zamana kadar kabul edilen karar döner. "Nefes yok" ve "nabız yok" hemen görünür.
-Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs);
+// Bilek cihazının durumu; kaydığı parmaktan anlaşılıyorsa "temas yok".
+SensorDurumu bilekDurumu(const Kazazede& k, uint32_t simdiMs);
 
-// Her değerin durumu, kazazedenin rengiyle aynı anda değişir (merkezin tablosunda hangi değerin
-// rengi değiştirdiği böyle görünür; 25 Aralık 2026 kararı).
-DegerDurumlari kazazedeDegerleri(const Kazazede& k, uint32_t simdiMs);
+// Bilek (parmak) cihazı yerinde değil ya da değer veremiyor. Nabız yokken parmağın değer
+// vermemesi cihaz sorunu değildir.
+bool bilekOlcmuyor(const Kazazede& k, uint32_t simdiMs);
+bool parmakOlcmuyor(const Kazazede& k, uint32_t simdiMs);
+
+// Kazazedenin şu anki rengi. İlk ziyaret bitmeden bir değer eksikse kırmızı dışında renk
+// verilmez: cihaz yeni takılmıştır, değeri birazdan gelir.
+Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs);
 
 enum class Ekran {
   Tur,        // yetişkin / çocuk / bebek
-  SensorTak,  // bilekliği ve solunum sensörünü (kanül ya da maske) tak
-  Olcuyor,    // sensör değeri bekleniyor
+  SensorTak,  // bilek ve parmak cihazını tak
+  Olcuyor,    // cihazların değeri bekleniyor
   Bitti
 };
 
@@ -199,20 +209,21 @@ class Ziyaret {
   Ekran ekran() const { return ekran_; }
   bool tekrar() const { return !ilk_; }  // tekrar ziyaret mi?
 
-  // Ziyaret sürerken bu ziyaretteki bulgularla karar; bitince kazazedeKarari.
+  // Ziyaret sürerken bir değer eksikse kırmızı dışında renk verilmez; bitince kazazedeKarari.
   Karar karar(uint32_t simdiMs) const;
 
  private:
-  Bulgular anlik(uint32_t simdiMs) const;
   bool sensorlerTakildi(uint32_t simdiMs) const;
   void ilerle(uint32_t simdiMs);
-  void bitir(uint32_t simdiMs);
+  void bitir(uint32_t simdiMs, bool yarida = false);
 
   Kazazede& k_;
   bool ilk_;
   bool turSecildi_;
   bool yasSoruluyor_ = false;  // yaş grubu yeniden soruluyor
   uint32_t basMs_;  // ziyaretin başladığı an
+  bool tekDeger_ = false;    // yalnız bir değer geldi, öteki bekleniyor
+  uint32_t tekDegerMs_ = 0;  // ne zamandan beri
   Yas yas_;         // bu ziyarette seçilen (ya da kayıttaki) yaş grubu
   Ekran ekran_ = Ekran::Tur;
 };

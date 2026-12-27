@@ -9,10 +9,9 @@ namespace {
 
 const char* sebepAdi(Sebep s) {
   switch (s) {
-    case Sebep::NefesDurdu: return "nefesi durdu";
     case Sebep::NabizDurdu: return "nabzı durdu";
     case Sebep::Kotulesti: return "kötüleşti";
-    case Sebep::NefesDondu: return "nefes döndü";
+    case Sebep::NabizDondu: return "nabzı geri geldi";
     case Sebep::IlkBakis: return "ilk bakış";
     case Sebep::YeniKazazede: return "yeni kazazede";
     default: return "sensör";
@@ -243,7 +242,7 @@ void Simulasyon::personel(uint32_t t) {
     }
     case Is::Yolda: {
       // Yürürken kol ünitesi başka bir kazazedenin kırmızıya döndüğünü (ya da kırmızıda
-      // nefesinin geri geldiğini) gösterirse ona gidilir.
+      // nabzının geri geldiğini) gösterirse ona gidilir.
       const Gorunum& g = kol_.gorunum();
       const Sebep sebep = kol_.bilgi().sebep;
       const bool kirmizi = g.sayfa == Sayfa::Git && acilGit(sebep, kol_.bilgi().siraRenk);
@@ -267,7 +266,7 @@ void Simulasyon::personel(uint32_t t) {
     }
     case Is::Duzeltiyor:
       if (farkMs(t, isBitisMs_) < 0) return;
-      sensor_[hedefSahne_].duzelt(t);
+      sensor_[hedefSahne_].duzelt();
       olay(OlayTuru::SensorDuzeltildi, t, hedefBileklik_, hedefSahne_);
       ziyaretBaslat(t, false);
       return;
@@ -296,7 +295,7 @@ void Simulasyon::personel(uint32_t t) {
       if (cevapZamani) bas(yasDugmesi(s.yas), t);
       break;
     case Ekran::SensorTak:
-      if (gecen >= ayar_.sensorTakmaMs && !sensor.bileklikTakili()) sensor.bileklikVeSolunumTak(t);
+      if (gecen >= ayar_.sensorTakmaMs && !sensor.takildi()) sensor.cihazlariTak(s);
       break;
     case Ekran::Olcuyor:
       if (gecen >= ayar_.enUzunBeklemeMs) {

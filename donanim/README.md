@@ -12,8 +12,9 @@ birbirleriyle değil, yalnız merkezle konuşur.
 
 | Cihaz | Adet | Parçalar (listeden) | Ne yapar |
 |---|---|---|---|
-| Kazazede bilekliği | kazazede başına 1 (en çok 10) | XIAO ESP32S3, MAX30102, ADS1115 + iki NTC termistörlü kanül ya da maske (burun ve ağız), 1,3" ekran, 8'li LED şerit, titreşim motoru, düğme, pil | Nabız, oksijen ve nefesi ölçer, merkeze gönderir. Merkezden gelen rengi ekranda ve LED'lerde gösterir. Düğmesine basılınca ziyaret başlar. |
-| Personel bilekliği | 1 | Kazazede bilekliğinin aynısı, sensörsüz (nabız sensörü, ADS1115 ve kanül jakı takılmaz) | Eski tasarımdaki "kol ünitesi": personele sıradaki kazazedeyi söyler ("H-03'e git"), ziyaretin ekranlarını gösterir, titreşir, ATT için QR gösterir. |
+| Kazazede bilekliği | kazazede başına 1 (en çok 10) | XIAO ESP32S3, MAX30102, 1,3" ekran, 8'li LED şerit, titreşim motoru, düğme, pil | Bilekten nabzı ölçer, merkeze gönderir. Merkezden gelen rengi ekranda ve LED'lerde gösterir. Düğmesine basılınca ziyaret başlar. |
+| Parmak cihazı | kazazede başına 1 | henüz seçilmedi | Parmaktan oksijeni ölçer. |
+| Personel bilekliği | 1 | Kazazede bilekliğinin aynısı, sensörsüz (nabız sensörü takılmaz) | Eski tasarımdaki "kol ünitesi": personele sıradaki kazazedeyi söyler ("H-03'e git"), ziyaretin ekranlarını gösterir, titreşir, ATT için QR gösterir. |
 | Merkez | 1 | Raspberry Pi 4, 7" dokunmatik ekran, powerbank | Kitin Wi-Fi ağını kurar. Eski tasarımdaki "çanta ünitesi"nin işini yapar: rengi hesaplar, sırayı tutar, kaydı SD karta yazar. Ekranda kazazede tablosunu, grafikleri ve QR'ı gösterir. |
 
 Hangi kod nerede çalışır:
@@ -21,7 +22,7 @@ Hangi kod nerede çalışır:
 | Kod (`lib/`) | Kazazede bilekliği | Personel bilekliği | Merkez |
 |---|---|---|---|
 | `triyaj` (renk kuralı) | | | ✓ |
-| `sensor` (nabız, oksijen ve nefes kararları) | ham sinyal işleme (`ppg`, `ntc`) | | ✓ |
+| `sensor` (nabız ve oksijen kararları) | ham sinyal işleme (`ppg`) | | ✓ |
 | `akis`, `kayit` (ziyaret, sıra, kayıt, QR metni) | | | ✓ |
 | `haber` (mesajlar) | ✓ | ✓ | ✓ |
 | `kol` (personelin ekranları), `qr` | | ✓ | ✓ (QR) |
@@ -31,28 +32,26 @@ Hangi kod nerede çalışır:
 
 - **Personel bilekliği için listeye bir bileklik seti daha eklenmeli.** Listede personelin
   ekranı yok; eski tasarımda bu iş "kol ünitesi"nindi. Bileklik setinde ekran, titreşim
-  motoru ve düğme olduğu için aynı set kullanılır. Nabız sensörü, ADS1115 ve jak gerekmez.
-- **Rengi merkez hesaplar** (listede: bileklik). Renk için yaş grubu (personelden) ve renk
-  titremesi önlemi (son 30 saniye) gerekiyor; ikisi de merkezde. Renk tek yerde
+  motoru ve düğme olduğu için aynı set kullanılır. Nabız sensörü gerekmez.
+- **Rengi merkez hesaplar** (listede: bileklik). Renk için yaş grubu (personelden) ve iki
+  cihazın değeri birlikte gerekiyor; ikisi de merkezde. Renk tek yerde
   hesaplanınca bileklik, kayıt ve ATT'nin özeti hep aynı rengi gösterir. Bileklik rengi
   saniyede bir merkezden alır. Elektronik ekibi uygun buldu (11 Aralık).
 - **Göz modülü projeden çıktı** (19 Aralık kararı). Renkte onun yerini oksijen aldı.
-- **Kanül ya da maske** (19 Aralık kararı): ikisi de nefesi ölçer. Burnu yaralı kazazedeye
-  maske takılır. Maskede de aynı iki termistör ve aynı fiş olmalı: bileklik hangisinin
-  takıldığını bilmez, aynı biçimde ölçer. Maskede nefes sayımı mankende ayrıca denenmeli.
-- **Parmağa takılan ölçer** (19 Aralık kararı; bağlantısı açık): oksijen ve nabız parmaktan.
-  Yazılım şimdilik bu iki değeri bilekliğin MAX30102'sinden okur. Sensör parmağa taşınıp aynı
-  kabloyla bağlanırsa kod değişmez. Bilekte de bir MAX30102 kalırsa ikisinin adresi aynı
-  olur (0x57): ikincisi XIAO'nun ikinci I²C hattına bağlanır, koda eklenir. Hazır bir parmak
-  ölçeri değerini göndermiyorsa yazılım onu kullanamaz.
+- **Kanül ve maske projeden çıktı** (26 Aralık kararı): nefes ölçülmez; ADS1115, termistör
+  ve jak gerekmez.
+- **Parmak cihazı** (26 Aralık kararı; hangi cihaz olacağı açık): oksijen parmaktan, nabız
+  bilekten. Cihaz merkeze oksijeni, nabzı ve takılı olup olmadığını "Parmak" mesajıyla
+  göndermeli (`lib/haber/mesaj.h`, `parmakMesaji`). Bağlanana kadar oksijen "ölçülemedi"
+  görünür ve kimse yeşil olmaz. Bilekliğin MAX30102'si oksijeni de hesaplar ama renge
+  girmez. Parmağa da bir MAX30102 kabloyla bağlanırsa ikisinin adresi aynı olur (0x57):
+  ikincisi XIAO'nun ikinci I²C hattına bağlanır, koda eklenir.
 - **QR personel bilekliğinde ve merkez ekranında gösterilir** (listede: kazazede bilekliğinde).
   Bu, 10 Aralık 2026 kararı. Personel bilekliğinin ekranı küçük (1,3"); telefon okuyamazsa
   merkezin 7" ekranındaki QR kullanılır.
 - **Personel bilekliğinde tek düğme:** kısa basınca sıradaki seçenek seçilir, uzun basınca
   seçilen düğmeye basılmış olur. Yeni parça gerekmez. Sahada zor gelirse bilekliğe iki
   düğme daha eklenebilir.
-- **Kanülün jakı üç uçlu olmalı** (öneri; elektronik ekibi kesinleştirir): iki termistör ve ortak GND,
-  ör. 3,5 mm stereo jak.
 - **Kıpırdama:** listede ivmeölçer yok. Bileklik kıpırdamayı nabız sinyalinin bozulmasından
   anlar (bkz. `lib/sensor/ppg.h`).
 
@@ -79,14 +78,14 @@ Hangi kod nerede çalışır:
 | `platformio.ini` | Hangi cihaz hangi kartla ve hangi kütüphanelerle derlenir |
 
 Kütüphaneler (PlatformIO kendisi indirir): SparkFun MAX3010x (nabız sensörü), Adafruit
-ADS1X15 (termistörün gerilimi), Adafruit ST7789 ve GFX (ekran), U8g2_for_Adafruit_GFX (ekranda
+ST7789 ve GFX (ekran), U8g2_for_Adafruit_GFX (ekranda
 Türkçe harfler), Adafruit NeoPixel (LED şerit). Merkez SDL2 ve SDL2_ttf kullanır (ekran,
 dokunma, yazı); Pi'ye `apt` ile kurulur (`merkez/KURULUM.md`).
 
 ## Bilekliklerin ekranı
 
 Kazazede bilekliği: üstte bilekliğin numarası (H01) ve rengi, altında merkezin hesapladığı
-nabız, oksijen ve nefes, eksik sensör ("Kanül/maske yok"), pil ve "Ziyarette". Merkezden
+nabız ve oksijen, takılı olmayan cihaz, pil ve "Ziyarette". Merkezden
 5 saniye renk gelmezse renk yazılmaz, LED'ler söner. Sıradaki kazazede bu bileklikse LED'ler
 saniyede bir yanıp söner.
 
@@ -114,20 +113,21 @@ Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
   renginde, başlığı "İLK GİDİLECEK". Yalnız sensörü çıktıysa koyu, başlığı "SIRADAKİ
   KONTROL"; kırmızılara bakıldığı da yazar. Şu an gidilecek kimse yoksa "ŞU AN GİDİLECEK
   YOK" ve sensörlerin izlediği yazar. Altında personelin şu an kimin yanında olduğu. Sağda
-  kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen, nefes. Son sütunda
-  ("Takip") personel gerekmiyorsa "Sensörler izliyor", gerekiyorsa turuncu yazıyla sebebi
-  ("Nefesi durdu"); altında son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
-  turuncu yazar (ör. "Bileklik yerinde değil"). Sağ üstte "Yeni olay" düğmesi.
+  kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen. Ölçülemeyen değerin
+  yerinde turuncu "ölçülemedi" yazar. Son sütunda
+  ("Takip") personel gerekmiyorsa "Cihazlar izliyor", gerekiyorsa turuncu yazıyla sebebi
+  ("Nabzı durdu"); altında son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
+  turuncu yazar (ör. "Parmak cihazı takılamadı"). Sağ üstte "Yeni olay" düğmesi.
   Normal dışı değer sarı, kritik değer kırmızı kutudadır: rengi hangi değerin değiştirdiği
   görünür. Kutu, satırın rengiyle aynı anda değişir.
 - **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), olay
-  ve sensörlerin durumu. Nabız, nefes ve oksijen birer satır: solda değer ve durumu (normal,
+  ve sensörlerin durumu. Nabız ve oksijen birer satır: solda değer ve durumu (normal,
   yüksek, düşük, kritik; `lib/triyaj`'daki kuralla), sağda son 30 dakikanın grafiği (dakika
   kayıtlarından). Grafiğin zemini yaş grubunun sınırlarıyla boyalı: yeşil normal, sarı
   normal değil, kırmızı kritik. Her nokta bir dakikanın ortalaması, büyük nokta son değer;
   değer olmayan dakikada çizgi kopar, ölçek değerlere göre genişler. Grafiklerin altındaki
   şerit her dakikanın triyaj rengidir.
-  Altta yaş grubu, son bakış, nefesin durup durmadığı ve QR düğmesi.
+  Altta yaş grubu, son bakış, nabzın durup durmadığı ve QR düğmesi.
 - **QR:** Kazazedenin sayfasındaki "ATT için QR" ya da tablodaki "Olay özeti" düğmesiyle
   açılır. QR'ın metni personel bilekliğindekiyle aynı (`lib/kayit`); dakikada bir yenilenir.
 - **Yeni olay:** "Emin misiniz?" diye sorar, olaydaki kazazede sayısını yazar. "Evet, yeni
@@ -157,7 +157,7 @@ Merkezin programı PlatformIO ile değil, Raspberry Pi'nin kendisinde derlenir:
 
 1. Bilgisayara PlatformIO kurulur (VS Code eklentisi ya da `pip install platformio`).
    İlk derlemede ESP32 araçlarını kendisi indirir; diskte 5-6 GB yer tutar. İki bilekliğin
-   yazılımı da 19 Aralık 2026'da hatasız derlendi.
+   yazılımı da 26 Aralık 2026'da hatasız derlendi.
 2. `ortak/ayar.h` açılır: kit numarası, bilekliğin numarası (`kKazazedeNo`: 0 = H01 ...
    9 = H10) ve Wi-Fi şifresi yazılır. Her bileklik farklı numarayla yüklenir.
 3. Bileklik USB ile bağlanır, `donanim` klasöründe:
@@ -165,18 +165,12 @@ Merkezin programı PlatformIO ile değil, Raspberry Pi'nin kendisinde derlenir:
    `pio run -e personel -t upload` (personel bilekliği).
 4. Ölçümleri görmek için: `pio device monitor`. Bileklik saniyede bir nabzı, sinyal
    kalitesini, temas durumunu, son saniyedeki kızılötesi ışığın ortalamasını ("ışık"),
-   kıpırdama durumunu, kanüldeki iki termistörün (burun, ağız) takılı olup olmadığını ve
-   sıcaklığını, ağa bağlı olup olmadığını yazar. Nabız sensörü ya da ADS1115 bulunamazsa
+   kıpırdama durumunu, ağa bağlı olup olmadığını yazar. Nabız sensörü bulunamazsa
    açılışta yazar.
 
 Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
 - `lib/sensor/ppg.h` → `temasAlt`: sensör deriye değmiyorken ve değerken seri ekrandaki
   "ışık" değeri izlenir, ikisinin arasına konur.
-- `lib/sensor/ntc.h` → `enAzSalinim`: kanül takılıyken nefes yokkenki sıcaklık oynaması
-  izlenir; bu değer ondan büyük kalmalı.
-- İki termistör mankende birlikte denenir: merkezdeki nefes hızı verilen nefes sayısıyla aynı
-  olmalı, iki katı değil. Burun ve ağız aynı nefesi 0,6 saniyeden daha arayla görürse nefes
-  iki kez sayılır; o zaman `lib/sensor/kanul.h` → `enKisaAralikMs` büyütülür.
 
 ## Bağlantılar
 
@@ -188,8 +182,8 @@ Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
 | D1 | 2 | Ekran DC |
 | D2 | 3 | Ekran CS |
 | D3 | 4 | Ekran RST |
-| D4 | 5 | I²C SDA: MAX30102 ve ADS1115 |
-| D5 | 6 | I²C SCL: MAX30102 ve ADS1115 |
+| D4 | 5 | I²C SDA: MAX30102 |
+| D5 | 6 | I²C SCL: MAX30102 |
 | D6 | 43 | LED şerit veri (DIN) |
 | D7 | 44 | Düğme (öbür ucu GND; iç direnç kullanılır) |
 | D8 | 7 | Ekran SCL (SPI saat) |
@@ -197,10 +191,6 @@ Donanımda ayarlanacaklar (bilgisayarda gerçek sinyal yok):
 | D10 | 9 | Ekran SDA (SPI veri) |
 
 - Ekranın BLK (arka ışık) ucu 3V3'e bağlanır.
-- ADS1115: ADDR ucu GND'ye (adres 0x48). Burundaki termistör A0'a, ağızdaki A1'e; ikisi de
-  aynı biçimde: 3V3 → 10K → A0 (A1) → termistör → GND. A0 ve A1 ile GND arasına birer
-  100 nF. Termistör takılı değilken girişi 3,3 V'a çıkar; iki giriş de 3,3 V'taysa bileklik
-  "Kanül/maske yok" der.
 - MAX30102'nin adresi 0x57; I²C 3,3 V seviyesinde (listedeki not).
 - D6 açılışta birkaç milisaniye veri yazar; LED'ler açılışta bir an yanıp sönebilir, zararsız.
 
