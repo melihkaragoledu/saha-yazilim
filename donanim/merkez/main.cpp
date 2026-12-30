@@ -27,11 +27,12 @@ const char* kKayitDosyasi = "kit.bin";
 Canta canta(kKitNo);
 
 // Ekranda "Yeni olay" onaylandı. Eski olay silinmez: önce arşiv dosyasına yazılır
+// (bilgiler hariç: alerji, hastalık... kişisel sağlık bilgisidir)
 // (olay_001.bin, olay_002.bin...), sonra kit boşalır ve boş kit kit.bin'e yazılır. Arşiv
 // yazılamazsa hiçbir şey silinmez, sayfada hata yazılır.
 void yeniOlayBaslat(EkranSecimi& secim, uint32_t simdi) {
   char ad[kDosyaAdiEnFazla];
-  if (!arsivAdiBul(ad) || !canta.kaydet(simdi, ad)) {
+  if (!arsivAdiBul(ad) || !canta.arsivle(simdi, ad)) {
     secim.arsivHatasi = true;
     std::printf("Arşiv yazılamadı: yeni olay başlamadı.\n");
     return;

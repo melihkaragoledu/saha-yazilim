@@ -8,6 +8,8 @@
 // Olay boş tabloyla başlar, gerçek hızda ilerler, 25. dakikada (ATT geldi) durur.
 //   - Tablodaki "DENEME" yazısına dokununca ya da sağ ok tuşuyla: 1 dakika ileri. Arada biri
 //     için çağrı çıkarsa ("İLK GİDİLECEK H05") tam o anda durur, çağrı kaçmaz.
+//   - Bakılacak kimse kalmayınca solda mavi "SIRADA: BİLGİ AL" kutusu çıkar: dokunulur, sorular
+//     düğmelerle cevaplanır.
 //   - Yeni olay → Evet: süren örnek olay arşive geçer, deneme baştan başlar.
 //   - ESC: kapanır.
 //
@@ -58,7 +60,7 @@ void denemeBaslat() {
 
 bool arsiveYaz() {
   char ad[kDosyaAdiEnFazla];
-  return arsivAdiBul(ad) && sim->canta().kaydet(sim->simdi(), ad);
+  return arsivAdiBul(ad) && sim->canta().arsivle(sim->simdi(), ad);
 }
 
 // Geçici klasöre geçer, her senaryoyu sonuna kadar çalıştırıp arşive yazar.

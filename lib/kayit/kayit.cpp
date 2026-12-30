@@ -53,6 +53,50 @@ bool ardisik(const DakikaKaydi& a, const DakikaKaydi& b) {
   return b.bitisMs - a.bitisMs == static_cast<uint32_t>(kDakikaMs);
 }
 
+// Bilgiler (bilgi.h), kBilgiBayt bayt; biçimi kayit.h'de.
+void bilgiPaketle(const Bilgi& b, uint8_t* p) {
+  p[0] = static_cast<uint8_t>(b.konusma);
+  p[1] = evetHayir(b.bitti);
+  p[2] = bayt(b.ertelendi);
+  p[3] = bayt(b.kalinan);
+  yaz32(p + 4, b.zamanMs);
+  for (int i = 0; i < kSoruSayisi; ++i) {
+    int toplam = 0;
+    int d = 1;  // seçeneğin değeri: 1, 2, 4, 8...
+    for (int j = 0; j < kSecenekEnFazla; ++j) {
+      if (b.cevap[i].secili[j]) toplam += d;
+      d = d * 2;
+    }
+    p[8 + 3 * i] = static_cast<uint8_t>(b.cevap[i].durum);
+    p[9 + 3 * i] = static_cast<uint8_t>(toplam % 256);
+    p[10 + 3 * i] = static_cast<uint8_t>(toplam / 256);
+  }
+}
+
+// Döner: baytlar bozuk değil mi. b her durumda doldurulur.
+bool bilgiCoz(const uint8_t* p, Bilgi& b) {
+  if (p[0] > static_cast<int>(Konusma::Hayir) || p[1] > 1 || p[3] > kSoruSayisi) return false;
+  b.konusma = static_cast<Konusma>(p[0]);
+  b.bitti = p[1] == 1;
+  b.ertelendi = p[2];
+  b.kalinan = p[3];
+  b.zamanMs = oku32(p + 4);
+  for (int i = 0; i < kSoruSayisi; ++i) {
+    if (p[8 + 3 * i] > static_cast<int>(SoruDurumu::Secildi)) return false;
+    SoruCevabi& c = b.cevap[i];
+    c.durum = static_cast<SoruDurumu>(p[8 + 3 * i]);
+    int toplam = p[9 + 3 * i] + p[10 + 3 * i] * 256;
+    // Seçenek yalnız "seçildi" durumunda ve en az bir tane olur.
+    if ((toplam > 0) != (c.durum == SoruDurumu::Secildi)) return false;
+    for (int j = 0; j < soruTanimi(i).adet; ++j) {
+      c.secili[j] = toplam % 2 == 1;
+      toplam = toplam / 2;
+    }
+    if (toplam > 0) return false;  // olmayan seçenek
+  }
+  return true;
+}
+
 // --- Yazı ---
 
 // Yazıyı sırayla ekler; yer yetmezse sonuc() -1 olur.
@@ -277,7 +321,7 @@ DakikaKaydi dakikaCoz(const uint8_t p[kDakikaBayt], uint32_t bitisMs) {
   return d;
 }
 
-int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut) {
+int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut, bool bilgiVar) {
   const Gecmis& g = k.gecmis;
   int parca = 0;
   for (int i = 0; i < g.adet(); ++i) {
@@ -299,6 +343,7 @@ int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut) {
   veri[7] = static_cast<uint8_t>(k.ziyaretRengi);
   yaz32(veri + 8, k.sonZiyaretMs);
   veri[12] = parca;
+  bilgiPaketle(bilgiVar ? k.bilgi : Bilgi{}, veri + 13);
 
   int yer = kBaslikBayt;  // sıradaki baytın yeri
   int adetYeri = 0;       // sürmekte olan parçanın dakika sayısının yeri
@@ -328,6 +373,8 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
     return false;
   }
 
+  Bilgi bilgi;
+  if (!bilgiCoz(veri + 13, bilgi)) return false;
   // Önce parçalar denetlenir: veri bozuksa k'ye dokunulmaz.
   const int parca = veri[12];
   int yer = kBaslikBayt;
@@ -358,6 +405,8 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
   k.oyku = veri[6];
   k.ziyaretRengi = static_cast<Renk>(veri[7]);
   k.sonZiyaretMs = oku32(veri + 8) + kaydirMs;
+  k.bilgi = bilgi;
+  k.bilgi.zamanMs += kaydirMs;
 
   yer = kBaslikBayt;
   for (int i = 0; i < parca; ++i) {
@@ -432,7 +481,8 @@ bool dosyaOku(const char* ad, Kazazede kit[], int adet, int kitNo, uint32_t simd
 
 }  // namespace
 
-bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char* dosya) {
+bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char* dosya,
+               bool bilgiVar) {
   if (adet < 0 || adet > 255 || kitNo < 0 || kitNo > 65535) return false;
   char yeni[kDosyaAdiEnFazla];
   if (!yeniAdi(dosya, yeni)) return false;
@@ -445,7 +495,7 @@ bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, cons
   yaz32(bas + 4, simdiMs);
   bool tamam = dosyayaYaz(f, bas, 8, toplam);
   for (int i = 0; i < adet && tamam; ++i) {
-    const int n = kazazedePaketle(kit[i], veri, kKayitEnFazlaBayt);
+    const int n = kazazedePaketle(kit[i], veri, kKayitEnFazlaBayt, bilgiVar);
     const uint8_t u[2] = {static_cast<uint8_t>(n % 256), static_cast<uint8_t>(n / 256)};
     tamam = n >= 0 && dosyayaYaz(f, u, 2, toplam) && dosyayaYaz(f, veri, n, toplam);
   }
@@ -598,8 +648,28 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
   return y.sonuc();
 }
 
-int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, char* yazi,
-                  int boyut) {
+namespace {
+
+// Kazazedenin söyledikleri. enFazlaSoru: baştan kaç soru yazılsın.
+void bilgileriYaz(Yazici& y, const Bilgi& b, uint32_t simdiMs, int enFazlaSoru) {
+  if (b.konusma == Konusma::Sorulmadi) return;
+  if (b.konusma == Konusma::Hayir) y.ekle("\nKazazede konuşamıyor\n");
+  if (!cevapVar(b)) return;
+  int dk = farkMs(simdiMs, b.zamanMs) / kDakikaMs;
+  if (dk < 0) dk = 0;
+  y.ekle(b.konusma == Konusma::Hayir ? "ÖNCEDEN SÖYLEDİĞİ" : "\nKAZAZEDENİN SÖYLEDİĞİ");
+  y.ekle(" (%d dk önce%s)\n", dk, b.bitti ? "" : ", yarım kaldı");
+  char s[256];
+  for (int i = 0; i < enFazlaSoru; ++i) {
+    if (b.cevap[i].durum == SoruDurumu::Sorulmadi) continue;
+    cevapYazisi(b, i, s, sizeof s);
+    y.ekle("%s: %s\n", soruTanimi(i).ad, s);
+  }
+}
+
+// kisalik: 0 her şey; 1 ilk üç soru; 2 değişim de yok.
+int kazazedeYaz(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, char* yazi,
+                int boyut, int kisalik) {
   char kod[12];
   if (kazazedeKodu(kitNo, bileklik, kod, sizeof kod) < 0) return -1;
   const Bulgular b = anlikBulgular(k, simdiMs);
@@ -659,6 +729,9 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
     y.ekle("Personelin ilk bakışı bitmedi\n");
   }
 
+  bilgileriYaz(y, k.bilgi, simdiMs, kisalik == 0 ? kSoruSayisi : 3);
+  if (k.bilgi.konusma != Konusma::Sorulmadi) y.ekle("\n");
+
   // Yerinde olmayan cihazlar.
   const char* bilekSorunu = sorunAdi(bilekDurumu(k, simdiMs));
   const char* parmakSorunu = sorunAdi(k.parmak.durum(simdiMs));
@@ -685,8 +758,21 @@ int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, 
     y.ekle("Takip süresi: %d dakika\n", g.adet());
   }
   if (g.adet() > 0) {
-    degisimYaz(y, g, simdiMs);
+    if (kisalik < 2) degisimYaz(y, g, simdiMs);
     renkDegisimiYaz(y, g, simdiMs);
   }
   return y.sonuc();
+}
+
+}  // namespace
+
+int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, char* yazi,
+                  int boyut, int enFazla) {
+  // En uzunu sığmazsa bir kısası denenir. Bilgi yoksa kısaltılacak bir şey de yok.
+  int n = kazazedeYaz(k, kitNo, bileklik, simdiMs, yazi, boyut, 0);
+  if (!cevapVar(k.bilgi)) return n;
+  for (int kisalik = 1; kisalik <= 2 && (n < 0 || n > enFazla); ++kisalik) {
+    n = kazazedeYaz(k, kitNo, bileklik, simdiMs, yazi, boyut, kisalik);
+  }
+  return n;
 }

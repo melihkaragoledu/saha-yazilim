@@ -76,6 +76,7 @@ class Simulasyon {
   bool bitti() const { return bitti_; }
   const SimAyarlari& ayar() const { return ayar_; }
   const Kazazede* kit() const { return canta_.kit(); }
+  Canta& canta() { return canta_; }  // deneme modunda ekrandan bilgi girilir
   const Canta& canta() const { return canta_; }  // merkezin deneme modu ekrana bunu çizer
   int sahneAdedi() const { return adet_; }
   const SanalKazazede& sahne(int i) const { return sahne_[i]; }

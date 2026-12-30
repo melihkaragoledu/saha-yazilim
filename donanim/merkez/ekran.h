@@ -12,7 +12,11 @@
 //     kazazedenin sayfası açılır.
 //   - Kazazede: rengin sebebi; nabız ve oksijen birer satır: solda değer ve durumu
 //     (normal, yüksek, düşük, kritik), sağda son 30 dakikanın grafiği (dakika kayıtlarından).
-//     Altta yaş grubu, son bakış, nabzın durup durmadığı ve "ATT için QR" düğmesi.
+//     Altta yaş grubu, son bakış, nabzın durup durmadığı, "Bilgiler" ve "ATT için QR".
+//   - Bilgiler (lib/akis/bilgi.h): herkese bakıldıktan sonra tablonun solundaki mavi kutu
+//     sıradaki kazazedeyi gösterir. "Konuşabiliyor mu?", sonra her sayfada bir soru, sonda
+//     özet: "Düzelt", "Hepsini sil" (onay ister), "Kaydet". Sorarken çağrı çıkarsa üstte
+//     turuncu yazar; girilenler kayıtlıdır, sonra kalınan yerden sürer.
 //   - QR: ATT'nin telefonla okutacağı metin (lib/kayit: olay özeti ya da kazazedenin
 //     metni). Dakikada bir yenilenir (danışman: dinamik QR).
 //   - Yeni olay: "Emin misiniz?" Yanlışlıkla basılmasın diye "Evet" düğmesi "Yeni olay"
@@ -41,11 +45,16 @@ constexpr int kMerkezBoy = 600;
 constexpr int kDenemeX = 430;
 constexpr int kDenemeEn = 400;
 
-enum class MerkezSayfasi { Tablo, Kazazede, Qr, YeniOlay, Cikis, EskiOlaylar, EskiTablo, EskiKazazede };
+enum class MerkezSayfasi {
+  Tablo, Kazazede, Qr, BilgiKonusma, BilgiSoru, BilgiOzet, BilgiSil, YeniOlay, Cikis,
+  EskiOlaylar, EskiTablo, EskiKazazede
+};
 
 struct EkranSecimi {
   MerkezSayfasi sayfa = MerkezSayfasi::Tablo;
   int kazazede = -1;       // Kazazede ve QR sayfasının (eski olayda da) kazazedesi; QR'da -1 = olay özeti
+  int soru = 0;            // BilgiSoru sayfasının sorusu (bilgi.h)
+  bool duzelt = false;     // soru özetten açıldı: "Tamam" özete döner
   uint32_t dokunmaMs = 0;  // son dokunulan an
   int eskiYaprak = 0;        // Eski olaylar listesinin kaçıncı yaprağı; 0 = en yeniler
   int eskiNo = 0;            // bakılan eski olayın numarası
@@ -62,4 +71,4 @@ bool yaziTipleriniAc(const char* normal, const char* kalin);
 void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uint32_t simdiMs);
 
 // Ekrana dokunuldu (x, y: 1024 × 600 ekrandaki yer).
-void dokunuldu(EkranSecimi& secim, const Canta& canta, int x, int y, uint32_t simdiMs);
+void dokunuldu(EkranSecimi& secim, Canta& canta, int x, int y, uint32_t simdiMs);

@@ -14,7 +14,7 @@ g++ -std=c++17 -O2 -Wall -Wextra \
   "$M/deneme.cpp" "$M/ekran.cpp" \
   "$P/sim/sanal.cpp" "$P/sim/simulasyon.cpp" "$P/sim/senaryolar.cpp" \
   "$L/triyaj/triyaj.cpp" "$L/sensor/bileklik.cpp" \
-  "$L/akis/akis.cpp" "$L/akis/sira.cpp" "$L/kayit/kayit.cpp" "$L/haber/mesaj.cpp" \
+  "$L/akis/akis.cpp" "$L/akis/sira.cpp" "$L/akis/bilgi.cpp" "$L/kayit/kayit.cpp" "$L/haber/mesaj.cpp" \
   "$L/haber/canta.cpp" "$L/kol/kol.cpp" "$L/desen/desen.cpp" "$M/deneme_qr.o" \
   $(sdl2-config --libs) -lSDL2_ttf -o "$M/deneme"
 rm "$M/deneme_qr.o"

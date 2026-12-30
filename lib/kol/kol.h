@@ -11,7 +11,8 @@
 //   - Eğitimsiz kullanıcı için günlük dil ve büyük düğmeler: bir sayfada en çok 4 düğme,
 //     ekranda tek soru. Zemin rengi kazazedenin rengi.
 //   - Sayfalar:
-//       Bekle  gidilecek kazazede yok; sensörler izliyor.
+//       Bekle  gidilecek kazazede yok; sensörler izliyor. Bilgileri sorulacak kazazede varsa
+//              numarası yazar (bilgi.h); sorular merkezin ekranında.
 //       Git    "H-03'e git" ve nedeni. O kazazedenin bilekliği yanıp söner.
 //       Soru   ziyaret: çantadaki ziyaretin ekranı (akis.h), günlük dille. Yaş sorusundan
 //              sonraki ekranlarda "Yaş grubu" düğmesi: yanlış seçilen yaş grubu düzeltilir.
@@ -26,7 +27,8 @@
 //              basılmazsa kapanır (öneri).
 //       Test   mankende deney: bir kazazedenin anlık değerleri ve rengin kaçıncı saniyede
 //              değiştiği.
-//   - Titreşim (desenler proje kararı): yeni bir kazazedeye gidilecekse bir titreşim; soru
+//   - Titreşim (desenler proje kararı): yeni bir kazazedeye gidilecekse ya da bilgisi
+//     alınacaksa bir titreşim; soru
 //     kendiliğinden değişince (sensör okuma gönderdi) ya da ziyaret kendiliğinden bitince
 //     araları uzun iki kısa titreşim; başka bir kazazede kırmızıya dönünce araları kısa altı
 //     kısa titreşim (acil), uyarı ekranda kaldıkça 10 saniyede bir yeniden. Kısa titreşim ve
@@ -178,6 +180,7 @@ class KolUnitesi {
   bool cevapVar_ = false;      // personel ziyaretin bir ekranına giriş yaptı, ekran değişmedi
   Ekran cevapEkrani_ = Ekran::Bitti;  // cevaplanan soru
   int sonHedef_ = -2;          // Git sayfasındaki son hedef; -1 yeni kazazede, -2 Git sayfası yok
+  int sonBilgi_ = -1;          // bilgisi alınacak son kazazede; -1 = yok
   uint32_t uyariMs_ = 0;       // uyarı titreşiminin son başladığı an
   Titresim titresim_ = Titresim::Yok;
 

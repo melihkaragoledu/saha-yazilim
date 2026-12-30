@@ -54,6 +54,12 @@ struct SiraOgesi {
   Renk renk = Renk::Belirsiz;  // kazazedenin şu anki rengi
 };
 
+// Bilgileri (bilgi.h) sorulacak kazazede; -1 = yok. Yalnız gidilecek kimse yokken sorulur (buna
+// çanta bakar). Önce az ertelenen; sonra yarım kalan; sonra kırmızı, belirsiz, sarı, yeşil; sonra bileklik
+// numarası. İlk bakışı bitmeyene, nabzı olmayana ve mora sorulmaz. simdiki: şu an sorulan;
+// hâlâ sorulabiliyorsa o kalır, renk oynadıkça personel oradan oraya gönderilmez.
+int bilgiSirasi(const Kazazede kazazedeler[], int adet, uint32_t simdiMs, int simdiki);
+
 // Takılı cihaz ölçemiyorsa son ziyaretten bu kadar sonra personel çağrılır.
 constexpr int32_t kBelirsizMs = 5 * 60000;
 

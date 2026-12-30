@@ -366,6 +366,10 @@ void KolUnitesi::sayfaKur(uint32_t simdiMs) {
   } else {
     sonHedef_ = -2;
   }
+  int bilgi = -1;
+  if (g_.sayfa == Sayfa::Bekle && baglantiVar_) bilgi = e_.bilgiKazazede;
+  if (bilgi >= 0 && bilgi != sonBilgi_) titret(Titresim::Kisa);
+  sonBilgi_ = bilgi;
 }
 
 // Bekle ve Git sayfalarının altı: biten son ziyaretin sonucu ("Son: H-02 SARI"),
@@ -390,8 +394,13 @@ void KolUnitesi::bekleSayfasi() {
     satirYaz(g_.satir1, "Çantaya yaklaş");
     return;
   }
-  satirYaz(g_.baslik, "Bekle");
-  satirYaz(g_.satir1, "Gidilecek kazazede yok");
+  if (e_.bilgiKazazede >= 0) {
+    std::snprintf(g_.baslik, kSatirBoyu, "Bilgi al: H-%02d", e_.bilgiKazazede + 1);
+    satirYaz(g_.satir1, "Tabletten sor, düğmelere bas");
+  } else {
+    satirYaz(g_.baslik, "Bekle");
+    satirYaz(g_.satir1, "Gidilecek kazazede yok");
+  }
   alttakiler();
 }
 

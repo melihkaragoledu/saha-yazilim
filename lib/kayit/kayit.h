@@ -10,7 +10,7 @@
 // 254'te kesilir. Evet/hayır: 1 ya da 0. Seçenekler (yaş grubu, renk...) triyaj.h'deki
 // sıra numarasıyla, ör. renk: 0 yeşil, 1 sarı, 2 kırmızı, 3 mor, 4 belirsiz. Zaman 4 bayt
 // (küçük bayt önce).
-//   Başlık, 13 bayt:
+//   Başlık, 39 bayt:
 //     0     sürüm (kKayitSurumu)
 //     1     yaş grubu seçildi mi
 //     2     ziyaret bitti mi
@@ -23,6 +23,13 @@
 //     7     ziyaret rengi
 //     8-11  son ziyaretin bittiği an (ms)
 //     12    parça sayısı
+//     13    konuşabiliyor mu (bilgi.h): 0 sorulmadı, 1 evet, 2 hayır
+//     14    bilgiler tamamlandı mı
+//     15    kaç kez ertelendi
+//     16    kalınan soru
+//     17-20 bilgilerin son değiştiği an (ms)
+//     21-38 6 soru, her biri 3 bayt: cevabın durumu (0 sorulmadı, 1 yok, 2 bilmiyor,
+//           3 seçildi) ve seçilenlerin değerlerinin toplamı (2 bayt; 1, 2, 4, 8...)
 //   Parça: dakikaları birbirini izleyen kayıtlar. Bir açılışta dakikalar boşluksuz
 //   eklendiği için (kesintide boş kayıt girer) her açılış bir parçadır.
 //     0-3   parçanın ilk dakikasının bittiği an (ms); sonrakiler 60'ar saniye arayla
@@ -32,7 +39,7 @@
 //       1   oksijen
 //       2   nabız yok
 //       3   renk
-// 2 saatlik kayıt (120 dakika) 498 bayt tutar.
+// 2 saatlik kayıt (120 dakika) 524 bayt tutar.
 // Saklanmayanlar: sensörlerin anlık değerleri (açılışta sensörler yeniden okur) ve
 // sürmekte olan dakika (açılışta yeni parça başlar).
 //
@@ -45,9 +52,12 @@
 //     durmuş olan gelir; gerisi bileklik numarasıyla. Belirsizin kırmızıdan sonra gelmesi
 //     proje kararı (sıradaki kazazede ile aynı).
 //   - Kazazede: QR oluştuğu andaki son değerler, olay (düşme, yanık...), cihaz sorunları,
-//     takip süresi ve değişim: 30, 20, 10, 5 dakika önceki ve son dakikanın ortalamaları.
-// Metin en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında
-// daha uzun metnin kareleri 1 piksele düşer, telefon okuyamaz. Testler denetler.
+//     söyledikleri (bilgi.h), takip süresi ve değişim: 30, 20, 10, 5 dakika önceki ve son
+//     dakikanın ortalamaları.
+// Metin personel bilekliğinde en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında
+// daha uzun metnin kareleri 1 piksele düşer, telefon okuyamaz. Uzun gelirse
+// kazazedenin metni kısalır: önce şikâyet, hamilelik ve son yemek, sonra değişim çıkar.
+// Merkezin ekranı büyüktür, sınırı 1200 bayt. Testler denetler.
 // QR resmini kol ünitesi çizer (10. adım).
 
 #pragma once
@@ -63,9 +73,10 @@ int kazazedeKodu(int kitNo, int bileklik, char* yazi, int boyut);
 // --- Kalıcı bellek ---
 
 // 1: değerler bitlerle sıkıştırılıyordu; 2: bilinç vardı; 3: göz maskesi vardı;
-// 4: göz tepkisi vardı; 5: nefes vardı.
-constexpr uint8_t kKayitSurumu = 6;
-constexpr int kBaslikBayt = 13;
+// 4: göz tepkisi vardı; 5: nefes vardı; 6: bilgiler (alerji, hastalık...) yoktu.
+constexpr uint8_t kKayitSurumu = 7;
+constexpr int kBilgiBayt = 8 + 3 * kSoruSayisi;
+constexpr int kBaslikBayt = 13 + kBilgiBayt;
 constexpr int kParcaBaslikBayt = 5;
 constexpr int kDakikaBayt = 4;
 // En kötü durumda her dakika ayrı parçadır.
@@ -75,7 +86,8 @@ void dakikaPaketle(const DakikaKaydi& d, uint8_t p[kDakikaBayt]);
 DakikaKaydi dakikaCoz(const uint8_t p[kDakikaBayt], uint32_t bitisMs);
 
 // Döner: yazılan bayt; yer yetmezse -1.
-int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut);
+// bilgiVar false ise bilgiler (alerji, hastalık...) boş yazılır.
+int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut, bool bilgiVar = true);
 
 // Kaydı k'ye geri yükler. k'nin dakika kaydı boş olmalı (ör. yeni açılmış çanta).
 // Veri bozuksa ya da sürüm farklıysa false döner ve k'ye dokunmaz.
@@ -105,8 +117,10 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
 constexpr uint8_t kDosyaSurumu = 1;
 constexpr int kDosyaAdiEnFazla = 64;  // sonuna ".yeni" eklenmiş hâli de sığmalı
 
-// simdiMs: kaydın yazıldığı an. Döner: dosya yazıldı mı.
-bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char* dosya);
+// simdiMs: kaydın yazıldığı an. bilgiVar false: bilgiler yazılmaz (arşiv: kişisel sağlık
+// bilgisi olay bitince saklanmaz, proje kararı). Döner: dosya yazıldı mı.
+bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, const char* dosya,
+               bool bilgiVar = true);
 
 // Kayıtları kit'e yükler; kit'in dakika kayıtları boş olmalı (çanta yeni açıldı). simdiMs:
 // yüklemenin anı (yeni saatle). Dosya yoksa, bozuksa, başka kitinse, kazazede sayısı
@@ -143,5 +157,7 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
 
 // Bir kazazedenin QR metni. Değişim son kGrafikDakika dakikanın; merkezdeki grafik de öyle.
 constexpr int kGrafikDakika = 30;
+constexpr int kQrKucuk = 858;   // personel bilekliğinin ekranına sığan en uzun metin (bayt)
+constexpr int kQrBuyuk = 1200;  // merkezin ekranında
 int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, char* yazi,
-                  int boyut);
+                  int boyut, int enFazla = kQrKucuk);

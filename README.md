@@ -26,12 +26,14 @@ Renk iki değerden çıkar: nabız ve oksijen.
 
 Değer değişince renk beklemeden değişir. Sınırlar ve kaynakları `lib/triyaj/triyaj.h` dosyasında.
 
+Herkese bakıldıktan sonra, ATT gelene kadar merkezin ekranında konuşabilen kazazedelere kısa sorular sorulur: alerji, hastalık, ilaç, şikâyet, hamilelik, son yemek. Cevaplar düğmeyle seçilir; tabloda, kazazedenin sayfasında ve QR'da görünür. Rengi etkilemez, olay bitince silinir (`lib/akis/bilgi.h`).
+
 ## Klasörler
 
 | Klasör | İçindekiler |
 | --- | --- |
 | `lib/triyaj/` | Karar motoru: ölçülen değerlere bakıp rengi verir. |
-| `lib/akis/` | Ziyaret akışı ve dakika kaydı (`akis`), sıradaki kazazedenin seçimi (`sira`). |
+| `lib/akis/` | Ziyaret akışı ve dakika kaydı (`akis`), sıradaki kazazedenin seçimi (`sira`), kazazedenin söylediği bilgiler: alerji, hastalık, ilaç... (`bilgi`). |
 | `lib/sensor/` | Sensör okumalarını güvenilir değere çevirir: bilek ve parmak cihazı; emin değilse "bilinmiyor" der. Ham sinyal işleme: nabız (`ppg`). |
 | `lib/kayit/` | Kalıcı kayıt (bütün kiti tek dosyaya yazma ve geri okuma) ve QR metinleri. |
 | `lib/haber/` | Cihazlar arası mesajlar (`mesaj`) ve merkezin mesajları işlemesi (`canta`). |
@@ -60,7 +62,7 @@ Gereken: C++17 destekleyen bir g++ (Windows'ta MinGW). Komutlar reponun ana klas
 Simülatör:
 
 ```
-g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/kayit -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen -Isim lib/triyaj/triyaj.cpp lib/sensor/bileklik.cpp lib/akis/akis.cpp lib/akis/sira.cpp lib/kayit/kayit.cpp lib/haber/mesaj.cpp lib/haber/canta.cpp lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp sim/sanal.cpp sim/simulasyon.cpp sim/senaryolar.cpp sim/main.cpp -o simulator.exe
+g++ -std=c++17 -Wall -Wextra -Ilib/triyaj -Ilib/sensor -Ilib/akis -Ilib/kayit -Ilib/haber -Ilib/kol -Ilib/qr -Ilib/desen -Isim lib/triyaj/triyaj.cpp lib/sensor/bileklik.cpp lib/akis/akis.cpp lib/akis/sira.cpp lib/akis/bilgi.cpp lib/kayit/kayit.cpp lib/haber/mesaj.cpp lib/haber/canta.cpp lib/kol/kol.cpp lib/qr/qrcodegen.c lib/desen/desen.cpp sim/sanal.cpp sim/simulasyon.cpp sim/senaryolar.cpp sim/main.cpp -o simulator.exe
 ```
 
 Ekran önizlemesi:

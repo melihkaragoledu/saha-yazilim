@@ -25,6 +25,9 @@
 //   - Yeni olay: merkezin ekranından, "Emin misiniz?" sorusundan sonra istenir. Kit boşalır:
 //     kazazedeler, ziyaret, sıra, QR ve test modu. Eski olayın kaydı önce arşive yazılır
 //     (kayit.h, arsivAdiBul; donanim/merkez/main.cpp), silinmez.
+//   - Bilgiler (bilgi.h): gidilecek kimse yokken ve ziyaret sürmüyorken sıradaki kazazedenin
+//     alerjisi, hastalığı... sorulur. Personel merkezin ekranından girer. Çağrı çıkarsa çağrı
+//     öne geçer, sonra sıra yeniden seçilir.
 //   - Yeniden açılış: kayıt yüklendikten sonraki ilk dakika sıraya sensör sorunu
 //     girmez: bileklikler Wi-Fi'ye yeniden bağlanır, değerler ve renkler yeniden gelir
 //     (proje kararı, 11 Aralık 2026).
@@ -68,13 +71,20 @@ class Canta {
   }
   bool yukle(uint32_t simdiMs, const char* dosya);
 
-  // Yeni olay: kit boşalır. Önce kaydet() ile eski olay arşive yazılmalı.
+  // Biten olayı arşive yazar. Bilgiler (alerji, hastalık...) yazılmaz: kişisel sağlık bilgisi.
+  bool arsivle(uint32_t simdiMs, const char* dosya) const {
+    return kitKaydet(kit_, kKitBoyu, kitNo_, simdiMs, dosya, false);
+  }
+
+  // Yeni olay: kit boşalır. Önce arsivle() ile eski olay arşive yazılmalı.
   void yeniOlay();
 
   EkranBilgisi ekranBilgisi(uint32_t simdiMs) const;
   // Bir kazazedenin anlık değerleri: bilekliğe ve merkezin ekranına aynı değerler gider.
   Degerler degerler(int kazazede, uint32_t simdiMs) const;
   const Kazazede* kit() const { return kit_; }
+  Bilgi& bilgi(int kazazede) { return kit_[kazazede].bilgi; }  // merkezin ekranı değiştirir
+  void bilgiErtele(int kazazede);  // "Sonra sor": sıra ötekilere geçer
   int kitNo() const { return kitNo_; }
 
  private:
@@ -100,6 +110,8 @@ class Canta {
   int qrUzunluk_ = 0;
   int qrKazazede_ = -1;  // -1 = olay özeti
   int qrMetinNo_ = 0;    // her yeni metinde bir artar
+
+  int bilgiKazazede_ = -1;  // bilgileri sorulan kazazede; -1 = yok
 
   int testKazazede_ = -1;  // test modunda değerleri gönderilen kazazede; -1 = test yok
 

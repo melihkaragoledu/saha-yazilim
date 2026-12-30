@@ -113,3 +113,21 @@ int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint
   }
   return n;
 }
+
+int bilgiSirasi(const Kazazede kazazedeler[], int adet, uint32_t simdiMs, int simdiki) {
+  int secilen = -1;
+  int enOnce = 0;
+  for (int i = 0; i < adet; ++i) {
+    const Kazazede& k = kazazedeler[i];
+    if (!k.olculdu || k.bilgi.bitti) continue;
+    const Renk renk = kazazedeKarari(k, simdiMs).renk;
+    if (renk == Renk::Mor || anlikBulgular(k, simdiMs).nabizVar == Cevap::Hayir) continue;
+    if (i == simdiki) return i;
+    int yer = 10 * k.bilgi.ertelendi;  // küçük olan önce
+    if (!cevapVar(k.bilgi)) yer += 1 + renkSirasi(renk);
+    if (secilen >= 0 && yer >= enOnce) continue;
+    secilen = i;
+    enOnce = yer;
+  }
+  return secilen;
+}

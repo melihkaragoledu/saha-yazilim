@@ -52,7 +52,7 @@ int mesajBoyu(MesajTuru tur) {
     case MesajTuru::Giris: return kMesajBaslikBayt + 3;
     case MesajTuru::Oyku: return kMesajBaslikBayt + 2;
     case MesajTuru::Bakilmamis: return kMesajBaslikBayt + 1;
-    case MesajTuru::Ekran: return kMesajBaslikBayt + 10;
+    case MesajTuru::Ekran: return kMesajBaslikBayt + 11;
     case MesajTuru::QrParca: return -1;
     case MesajTuru::Degerler: return kMesajBaslikBayt + 7;
     case MesajTuru::Durum: return kMesajBaslikBayt + 8;
@@ -123,6 +123,7 @@ int ekranMesaji(int kitNo, const EkranBilgisi& e, uint8_t m[]) {
   m[10] = static_cast<uint8_t>(e.karar.renk);
   m[11] = static_cast<uint8_t>(e.karar.adim);
   ikiBaytYaz(m, 12, e.kullanilan);
+  m[14] = bayt(e.bilgiKazazede);
   return mesajBoyu(MesajTuru::Ekran);
 }
 
@@ -248,6 +249,7 @@ bool ekranOku(const uint8_t m[], EkranBilgisi& e) {
   e.karar.renk = static_cast<Renk>(m[10]);
   e.karar.adim = static_cast<Adim>(m[11]);
   e.kullanilan = ikiBaytOku(m, 12);
+  e.bilgiKazazede = deger(m[14]);
   return true;
 }
 

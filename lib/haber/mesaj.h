@@ -33,8 +33,8 @@
 //     Oyku        kol → çanta: olay (düşme, yanık...), var mı
 //     Bakilmamis  kol → çanta: bakılmamış kazazede var mı (kazazede 255)
 //     QrIste      kol → çanta: QR metni iste (kazazede 255 = olay özeti)
-//     Ekran       çanta → kol, saniyede bir: sıradaki kazazede, açık ziyaret ve kullanımdaki
-//                 bileklikler (EkranBilgisi)
+//     Ekran       çanta → kol, saniyede bir: sıradaki kazazede, açık ziyaret, kullanımdaki
+//                 bileklikler ve bilgileri sorulacak kazazede (EkranBilgisi)
 //     QrParca     çanta → kol: QR metninin bir parçası: metin no, parça no, parça sayısı, yazı
 //     YanipSon    çanta → bileklik: bileklik 2 saniye yanıp sönsün (sıradaki kazazede)
 //     TestIste    kol → çanta: test modunda bu kazazedenin değerlerini gönder (255 = test bitti)
@@ -90,6 +90,7 @@ struct EkranBilgisi {
   int ziyaretKazazede = -1;        // ziyaret edilen kazazede; -1 = ziyaret yok
   Ekran ekran = Ekran::Bitti;      // ziyaretin ekranı
   Karar karar{Renk::Belirsiz, Adim::Hicbiri};  // ziyaretin kararı
+  int bilgiKazazede = -1;          // gidilecek kimse yok, bunun bilgileri sorulacak; -1 = yok
   int kullanilan = 0;  // kullanımdaki bileklikler: değerlerinin toplamı, 1 = H01, 2 = H02, 4 = H03...
 };
 

@@ -113,7 +113,7 @@ Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
   renginde, başlığı "İLK GİDİLECEK". Yalnız sensörü çıktıysa koyu, başlığı "SIRADAKİ
   KONTROL"; kırmızılara bakıldığı da yazar. Şu an gidilecek kimse yoksa "ŞU AN GİDİLECEK
   YOK" ve sensörlerin izlediği yazar. Altında personelin şu an kimin yanında olduğu. Sağda
-  kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen. Ölçülemeyen değerin
+  kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen, bilgi. Ölçülemeyen değerin
   yerinde turuncu "ölçülemedi" yazar. Son sütunda
   ("Takip") personel gerekmiyorsa "Cihazlar izliyor", gerekiyorsa turuncu yazıyla sebebi
   ("Nabzı durdu"); altında son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
@@ -127,12 +127,19 @@ Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
   normal değil, kırmızı kritik. Her nokta bir dakikanın ortalaması, büyük nokta son değer;
   değer olmayan dakikada çizgi kopar, ölçek değerlere göre genişler. Grafiklerin altındaki
   şerit her dakikanın triyaj rengidir.
-  Altta yaş grubu, son bakış, nabzın durup durmadığı ve QR düğmesi.
+  Altta yaş grubu, son bakış, nabzın durup durmadığı, "Bilgiler" ve QR düğmeleri. Alerji
+  varsa üstte turuncu yazar.
+- **Bilgiler:** Bakılacak kimse kalmayınca tablonun solunda mavi "SIRADA: BİLGİ AL" kutusu
+  çıkar; dokununca o kazazedenin soruları açılır (kazazedenin sayfasındaki "Bilgiler"
+  düğmesiyle de). Önce "Konuşabiliyor mu?", sonra her sayfada bir soru, sonda özet: "Düzelt",
+  "Hepsini sil" (onay ister), "Kaydet". Seçilen düğme mavi ve işaretli olur, yeniden basınca
+  kalkar. Sorarken çağrı çıkarsa üstte turuncu "ÖNCE BURAYA GİT" yazar; dokununca tablo
+  açılır, girilenler kalır. Tablonun "Bilgi" sütununda durumu, alerji varsa "ALERJİ" yazar.
 - **QR:** Kazazedenin sayfasındaki "ATT için QR" ya da tablodaki "Olay özeti" düğmesiyle
-  açılır. QR'ın metni personel bilekliğindekiyle aynı (`lib/kayit`); dakikada bir yenilenir.
+  açılır. QR'ın metni personel bilekliğindekiyle aynı (`lib/kayit`), bilgiler daha uzun; dakikada bir yenilenir.
 - **Yeni olay:** "Emin misiniz?" diye sorar, olaydaki kazazede sayısını yazar. "Evet, yeni
   olay başlat" eski olayı merkezde arşive yazar (`olay_001.bin`, `olay_002.bin`...) ve
-  tabloyu boşaltır. Arşiv yazılamazsa hiçbir şey silinmez, sayfada yazar. Bileklikler
+  tabloyu boşaltır. Alerji, hastalık gibi bilgiler arşive yazılmaz, silinir. Arşiv yazılamazsa hiçbir şey silinmez, sayfada yazar. Bileklikler
   kazazedelerden çıkarılmış olmalı. "Vazgeç" tabloya döner. Düğmeler birbirinden uzak:
   yanlışlıkla iki kez dokunmak yeni olay başlatmaz.
 - **Çıkış:** "Yeni olay" sayfasının üstündeki düğme. "Evet, programı kapat" denince

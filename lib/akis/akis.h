@@ -29,6 +29,7 @@
 #include <cstdint>
 
 #include "bileklik.h"
+#include "bilgi.h"
 #include "triyaj.h"
 
 // Değerler ATT gelene kadar 1 dakikalık pencerelerle kaydedilir (danışman).
@@ -125,6 +126,7 @@ struct Kazazede {
   Bileklik bileklik;  // bilekteki cihaz: nabız
   Bileklik parmak;    // parmaktaki cihaz: oksijen; nabzı yalnız bilek cihazını denetler
   uint8_t oyku = 0;   // olay (düşme, yanık...): olay değerlerinin toplamı; rengi etkilemez, kayda girer
+  Bilgi bilgi;        // söyledikleri (alerji, hastalık...); rengi etkilemez (bilgi.h)
   Gecmis gecmis;         // dakika kayıtları
   DakikaToplami dakika;  // sürmekte olan dakika
   DegerIzi nabizIzi;

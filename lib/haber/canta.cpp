@@ -92,6 +92,12 @@ void Canta::saniye(uint32_t simdiMs) {
   if (acilisBekleniyor_ && farkMs(simdiMs, yuklemeMs_) >= kAcilisBeklemeMs) {
     acilisBekleniyor_ = false;
   }
+  bilgiKazazede_ = ekranBilgisi(simdiMs).bilgiKazazede;
+}
+
+void Canta::bilgiErtele(int kazazede) {
+  ++kit_[kazazede].bilgi.ertelendi;
+  bilgiKazazede_ = -1;  // sıradaki yeniden seçilir
 }
 
 void Canta::yeniOlay() {
@@ -103,6 +109,7 @@ void Canta::yeniOlay() {
   qrUzunluk_ = 0;
   qrKazazede_ = -1;
   testKazazede_ = -1;
+  bilgiKazazede_ = -1;
   acilisBekleniyor_ = false;
 }
 
@@ -147,6 +154,9 @@ EkranBilgisi Canta::ekranBilgisi(uint32_t simdiMs) const {
     e.ziyaretKazazede = ziyaretKazazede_;
     e.ekran = ziyaret_->ekran();
     e.karar = ziyaret_->karar(simdiMs);
+  }
+  if (!e.siraVar && !ziyaretSuruyor()) {
+    e.bilgiKazazede = bilgiSirasi(kit_, kKitBoyu, simdiMs, bilgiKazazede_);
   }
   int deger = 1;  // bilekliğin değeri: H01 1, H02 2, H03 4...
   for (int i = 0; i < kKitBoyu; ++i) {
