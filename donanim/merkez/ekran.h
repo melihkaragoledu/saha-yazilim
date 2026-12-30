@@ -5,8 +5,8 @@
 //     oksijen (normal dışı değer sarı, kritik değer kırmızı kutuda; gelmeyen değer
 //     "ölçülemedi"); personelin gitmesi gerekiyorsa sebebi ("Nabzı durdu"), gerekmiyorsa
 //     "Cihazlar izliyor"; son bakıştan beri geçen süre. Altında uyarı: hangi cihaz kontrol
-//     edilmeli, değer aniden mi azalarak mı kesildi.
-//     Solda renklere göre sayılar, sıradaki kazazede ("İLK GİDİLECEK": biri kötüleşti ya da
+//     edilmeli, nabız durduysa son ölçülen değer.
+//     Solda renklere göre sayılar, sıradaki kazazede ("ÖNCELİKLİ KAZAZEDE": biri kötüleşti ya da
 //     bakılmadı; "SIRADAKİ KONTROL": yalnız cihazına bakılacak), sürmekte olan ziyaret ve "Olay
 //     özeti" (QR) düğmesi; sağ üstte "Yeni olay" düğmesi. Bir satıra dokununca o
 //     kazazedenin sayfası açılır.

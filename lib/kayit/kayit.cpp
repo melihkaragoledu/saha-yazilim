@@ -225,21 +225,51 @@ int morDakikasi(const Kazazede& k, uint32_t simdiMs) {
   return dk;
 }
 
-// Sensör sorunu varsa adı; yoksa nullptr.
-const char* sorunAdi(SensorDurumu d) {
+// Cihazın hâli, değer ölçülemeyince yazılır. Neden ölçülemediği yorumlanmaz: takılı cihaz
+// soğuk elde ya da zayıf dolaşımda da ölçemeyebilir.
+const char* cihazYazisi(SensorDurumu d) {
   switch (d) {
-    case SensorDurumu::BagliDegil: return "takılmadı";
-    case SensorDurumu::TemasYok: return "çıktı";
-    case SensorDurumu::Kayip: return "kayıp";
-    default: return nullptr;
+    case SensorDurumu::BagliDegil: return "cihaz takılmadı";
+    case SensorDurumu::TemasYok: return "cihaz takılı değil";
+    case SensorDurumu::Kayip: return "cihazla bağlantı yok";
+    case SensorDurumu::Okuyor: return "cihaz takılı, ölçüyor";
+    default: return "cihaz takılı, sinyal yok";
   }
 }
 
-// Değer nasıl kesildi (ipucu, akis.h): " (azalarak kesildi)". Kesilmediyse boş.
-const char* kesilmeYazisi(Kesilme k) {
-  if (k == Kesilme::Aniden) return " (aniden kesildi)";
-  if (k == Kesilme::Azalarak) return " (azalarak kesildi)";
-  return "";
+bool cihazSorunu(SensorDurumu d) {
+  return d == SensorDurumu::BagliDegil || d == SensorDurumu::TemasYok || d == SensorDurumu::Kayip;
+}
+
+// "Nabız: yok · cihaz takılı (son ölçülen 52)"
+void nabizSatiri(Yazici& y, const Kazazede& k, const Bulgular& b, uint32_t simdiMs) {
+  char s[20];
+  nabizYaz(s, sizeof s, b.nabizVar, b.nabizHizi, true);
+  y.ekle("Nabız: %s", s);
+  if (b.nabizHizi < 0) {
+    const SensorDurumu bilek = bilekDurumu(k, simdiMs);
+    // Bilek cihazı çıkmışsa nabzın durduğunu parmak cihazı bulmuştur (akis.h).
+    const bool takili = !cihazSorunu(bilek) || !cihazSorunu(k.parmak.durum(simdiMs));
+    if (b.nabizVar == Cevap::Hayir && takili) y.ekle(" · cihaz takılı");
+    else y.ekle(" · %s", cihazYazisi(bilek));
+    if (k.sonNabiz > 0) y.ekle(" (son ölçülen %d)", k.sonNabiz);
+  }
+  y.ekle("\n");
+}
+
+// "Oksijen: ölçülemedi · cihaz takılı değil (son ölçülen %97)". Oksijen nabız atışından
+// ölçülür: nabız yoksa ölçülemez, bu cihaz arızası değildir.
+void oksijenSatiri(Yazici& y, const Kazazede& k, const Bulgular& b, uint32_t simdiMs) {
+  char s[20];
+  spo2Yaz(s, sizeof s, b.spo2);
+  y.ekle("Oksijen: %s", s);
+  if (b.spo2 < 0) {
+    const SensorDurumu parmak = k.parmak.durum(simdiMs);
+    if (b.nabizVar == Cevap::Hayir && !cihazSorunu(parmak)) y.ekle(" · nabız olmadığı için");
+    else y.ekle(" · %s", cihazYazisi(parmak));
+    if (k.sonOksijen > 0) y.ekle(" (son ölçülen %%%d)", k.sonOksijen);
+  }
+  y.ekle("\n");
 }
 
 // Bir dakikanın satırı: "10 dk önce 🟡 nabız 96, oksijen %94". Değerler o
@@ -606,7 +636,7 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
   y.ekle("%d kazazede\nDeğerler: QR oluştuğu andaki son ölçümler\n", n);
 
   bool yildizVar = false;
-  int no = 0;  // gitme sırasındaki yer
+  int no = 0;  // öncelik sırasındaki yer
 
   for (int s = 0; s < n; ++s) {
     const int i = sira[s];
@@ -616,7 +646,7 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
       for (int j = 0; j < n; ++j) {
         if (renk[sira[j]] == renk[i]) ++sayi;
       }
-      if (renk[i] != Renk::Mor && no == 0) y.ekle("\nGİTME SIRASI\n");
+      if (renk[i] != Renk::Mor && no == 0) y.ekle("\nKAZAZEDE ÖNCELİK SIRASI\n");
       else y.ekle("\n");
       y.ekle("%s %s (%d)\n", renkDairesi(renk[i]), renkAdi(renk[i]), sayi);
       if (renk[i] == Renk::Mor) y.ekle("Yaşam belirtisi alınamadı, önceliğine ATT karar verir\n");
@@ -629,6 +659,7 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
       if (b.yas != Yas::Yetiskin) y.ekle(" %s", yasAdi(b.yas));
       const int dk = morDakikasi(k, simdiMs);
       if (dk > 0) y.ekle(", %d dakikadır", dk);
+      if (alerjiVar(k.bilgi)) y.ekle(" · ALERJİ VAR");
       y.ekle("\n");
       continue;
     }
@@ -642,7 +673,12 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
       yildizVar = true;
     }
     if (b.yas != Yas::Yetiskin) y.ekle(" %s", yasAdi(b.yas));
-    y.ekle("\nNabız %s, oksijen %s\n", nabiz, spo2);
+    if (alerjiVar(k.bilgi)) y.ekle(" · ALERJİ VAR");  // hangisi, kazazedenin QR'ında
+    if (b.nabizVar != Cevap::Hayir && b.nabizHizi < 0 && b.spo2 < 0) {
+      y.ekle("\nDeğerler ölçülemedi\n");
+    } else {
+      y.ekle("\nNabız %s, oksijen %s\n", nabiz, spo2);
+    }
   }
   if (yildizVar) y.ekle("\n* nabzı durmuştu\n");
   return y.sonuc();
@@ -662,6 +698,10 @@ void bilgileriYaz(Yazici& y, const Bilgi& b, uint32_t simdiMs, int enFazlaSoru) 
   char s[256];
   for (int i = 0; i < enFazlaSoru; ++i) {
     if (b.cevap[i].durum == SoruDurumu::Sorulmadi) continue;
+    if (i == static_cast<int>(Soru::Alerji) && alerjiVar(b)) {
+      y.ekle("Alerji: yukarıda yazıyor\n");
+      continue;
+    }
     cevapYazisi(b, i, s, sizeof s);
     y.ekle("%s: %s\n", soruTanimi(i).ad, s);
   }
@@ -695,14 +735,17 @@ int kazazedeYaz(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, ch
     case Renk::Mor: y.ekle(" · yaşam belirtisi alınamadı"); break;
     default: y.ekle(" · değer eksik"); break;
   }
-  y.ekle("\n\n");
+  y.ekle("\n");
+  if (alerjiVar(k.bilgi)) {  // en önemlisi: renkten hemen sonra
+    char alerji[256];
+    cevapYazisi(k.bilgi, static_cast<int>(Soru::Alerji), alerji, sizeof alerji);
+    y.ekle("⚠ ALERJİ: %s\n", alerji);
+  }
+  y.ekle("\n");
 
-  char nabiz[20], spo2[20];
-  nabizYaz(nabiz, sizeof nabiz, b.nabizVar, b.nabizHizi, true);
-  spo2Yaz(spo2, sizeof spo2, b.spo2);
   y.ekle("SON DEĞERLER (QR oluştuğu an)\n");
-  y.ekle("Nabız: %s%s\n", nabiz, kesilmeYazisi(k.nabizIzi.kesilme));
-  y.ekle("Oksijen: %s%s\n", spo2, kesilmeYazisi(k.oksijenIzi.kesilme));
+  nabizSatiri(y, k, b, simdiMs);
+  oksijenSatiri(y, k, b, simdiMs);
   if (k.nabizDurduGoruldu && b.nabizVar == Cevap::Evet) y.ekle("Nabzı bir kez durmuştu\n");
   y.ekle("\n");
   if (k.turSecildi) {
@@ -731,23 +774,6 @@ int kazazedeYaz(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, ch
 
   bilgileriYaz(y, k.bilgi, simdiMs, kisalik == 0 ? kSoruSayisi : 3);
   if (k.bilgi.konusma != Konusma::Sorulmadi) y.ekle("\n");
-
-  // Yerinde olmayan cihazlar.
-  const char* bilekSorunu = sorunAdi(bilekDurumu(k, simdiMs));
-  const char* parmakSorunu = sorunAdi(k.parmak.durum(simdiMs));
-  if (bilekSorunu || parmakSorunu) {
-    y.ekle("Cihaz:");
-    bool ilk = true;
-    if (bilekSorunu) {
-      y.ekle(" bilek %s", bilekSorunu);
-      ilk = false;
-    }
-    if (parmakSorunu) {
-      if (!ilk) y.ekle(",");
-      y.ekle(" parmak %s", parmakSorunu);
-    }
-    y.ekle("\n");
-  }
 
   const Gecmis& g = k.gecmis;
   if (g.adet() == 0) {

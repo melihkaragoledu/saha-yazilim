@@ -16,28 +16,6 @@ Karar beklerkenKarar(const Bulgular& b) {
   return karar;
 }
 
-// Değer kesildi: son 5 dakikanın en yüksek ortalamasından belirgin düşük müydü?
-// Nabızda beşte bir, oksijende 4 puan (proje kararı; denenip ayarlanacak).
-Kesilme nasilKesildi(const Gecmis& g, int son, bool nabiz) {
-  int enCok = son;
-  for (int i = g.adet() - 1; i >= 0 && i >= g.adet() - 5; --i) {
-    const int v = nabiz ? g.kayit(i).nabiz : g.kayit(i).spo2;
-    if (v > enCok) enCok = v;
-  }
-  const bool azaldi = nabiz ? son * 5 <= enCok * 4 : enCok - son >= 4;
-  return azaldi ? Kesilme::Azalarak : Kesilme::Aniden;
-}
-
-// v: değer; -1 = şu an gelmiyor.
-void izle(DegerIzi& iz, int v, const Gecmis& g, bool nabiz) {
-  if (v > 0) {
-    iz.son = v;
-    iz.kesilme = Kesilme::Yok;
-  } else if (iz.son > 0 && iz.kesilme == Kesilme::Yok) {
-    iz.kesilme = nasilKesildi(g, iz.son, nabiz);
-  }
-}
-
 // Nabızsız geçen süre: yalnız bilek ya da parmak cihazı takılıyken sayılır.
 void nabizsizSay(Kazazede& k, uint32_t simdiMs) {
   const Bulgular& b = k.bulgular;
@@ -165,7 +143,7 @@ Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs) {
   }
   // Bilek cihazı yok; parmaktaki cihaz takılı ve daha önce bulduğu nabzı artık bulamıyor.
   if (b.nabizVar == Cevap::Bilinmiyor && !takili(k.bileklik.durum(simdiMs)) &&
-      parmakta == Cevap::Hayir && k.oksijenIzi.son > 0) {
+      parmakta == Cevap::Hayir && k.sonOksijen > 0) {
     b.nabizVar = Cevap::Hayir;
   }
   if (b.nabizVar != Cevap::Hayir) b.spo2 = k.parmak.spo2(simdiMs);
@@ -206,8 +184,8 @@ void kazazedeGuncelle(Kazazede& k, uint32_t simdiMs) {
   nabizsizSay(k, simdiMs);
   k.bulgular.nabizsizUzun = k.nabizsizUzun;
   if (k.bulgular.nabizVar == Cevap::Evet) k.nabizVardi = true;
-  izle(k.nabizIzi, k.bulgular.nabizHizi, k.gecmis, true);
-  izle(k.oksijenIzi, k.bulgular.spo2, k.gecmis, false);
+  if (k.bulgular.nabizHizi > 0) k.sonNabiz = k.bulgular.nabizHizi;
+  if (k.bulgular.spo2 > 0) k.sonOksijen = k.bulgular.spo2;
   if (!bilekOlcmuyor(k, simdiMs)) k.bilekSorunuGoruldu = false;
   if (!parmakOlcmuyor(k, simdiMs)) k.parmakSorunuGoruldu = false;
   const Renk renk = kazazedeKarari(k, simdiMs).renk;

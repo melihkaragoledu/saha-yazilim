@@ -92,16 +92,6 @@ struct DakikaToplami {
   bool nabizYok = false;
 };
 
-// Bir değerin gelmesi nasıl kesildi? Personele ipucu: cihaz çıkarılınca değer aniden kesilir,
-// durum kötüleşirken önce azalır. Kesin değildir, rengi etkilemez: nabız aniden de durabilir.
-enum class Kesilme { Yok, Aniden, Azalarak };
-
-// Bir değerin (nabız ya da oksijen) izi; kazazedeGuncelle doldurur.
-struct DegerIzi {
-  int son = -1;  // bilinen son değer; -1 = hiç ölçülmedi
-  Kesilme kesilme = Kesilme::Yok;
-};
-
 // Bir kazazedenin çanta ünitesindeki kaydı ve cihazları.
 struct Kazazede {
   bool turSecildi = false;  // yaş grubu (bulgular.yas) seçildi mi?
@@ -129,8 +119,9 @@ struct Kazazede {
   Bilgi bilgi;        // söyledikleri (alerji, hastalık...); rengi etkilemez (bilgi.h)
   Gecmis gecmis;         // dakika kayıtları
   DakikaToplami dakika;  // sürmekte olan dakika
-  DegerIzi nabizIzi;
-  DegerIzi oksijenIzi;
+  // Son ölçülen değerler: değer gelmeyince ekranda ve QR'da yazılır; -1 = hiç ölçülmedi.
+  int sonNabiz = -1;
+  int sonOksijen = -1;
   bool nabizsiz = false;       // nabız şu an yok, süresi sayılıyor
   uint32_t nabizsizBasMs = 0;
   Renk kotuRenk = Renk::Belirsiz;  // son kKotuRenkMs içindeki en kötü renk
@@ -163,7 +154,7 @@ inline void oykuYaz(Kazazede& k, Oyku o, bool var) {
 }
 
 // Çanta ünitesi her kazazede için saniyede bir çağırır:
-//   - Bulguları, nabızsız geçen süreyi ve kesilme ipuçlarını yeniler.
+//   - Bulguları, nabızsız geçen süreyi ve son ölçülen değerleri yeniler.
 //   - Her dakikanın sonunda dakika kaydını ekler. Dakikalar cihazlardan ilk okuma gelince
 //     başlar. Nabız ve oksijen dakikanın ortalamasıdır (saniyede bir alınan değerlerin).
 //   - Çağrılar bir süre kesilirse aradaki dakikalar boş kayıtla girer.

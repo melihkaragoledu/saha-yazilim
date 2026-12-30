@@ -399,7 +399,7 @@ void KolUnitesi::bekleSayfasi() {
     satirYaz(g_.satir1, "Tabletten sor, düğmelere bas");
   } else {
     satirYaz(g_.baslik, "Bekle");
-    satirYaz(g_.satir1, "Gidilecek kazazede yok");
+    satirYaz(g_.satir1, "Bekleyen kazazede yok");
   }
   alttakiler();
 }

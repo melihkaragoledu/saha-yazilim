@@ -110,14 +110,14 @@ Yazı sığmazsa küçülür; en küçük harfle de sığmazsa iki satıra böl�
 Merkezin 7" ekranındaki sayfalar (`merkez/ekran.h`):
 - **Tablo:** Solda renklere göre kazazede sayısı ve personelin gideceği kazazede (tabloda
   satırı da beyaz çerçeveli). Biri kötüleştiyse ya da ona hiç bakılmadıysa kutu onun
-  renginde, başlığı "İLK GİDİLECEK". Yalnız sensörü çıktıysa koyu, başlığı "SIRADAKİ
-  KONTROL"; kırmızılara bakıldığı da yazar. Şu an gidilecek kimse yoksa "ŞU AN GİDİLECEK
-  YOK" ve sensörlerin izlediği yazar. Altında personelin şu an kimin yanında olduğu. Sağda
+  renginde, başlığı "ÖNCELİKLİ KAZAZEDE". Yalnız sensörü çıktıysa koyu, başlığı "SIRADAKİ
+  KONTROL"; kırmızılara bakıldığı da yazar. Şu an gidilecek kimse yoksa "BEKLEYEN
+  KAZAZEDE YOK" ve sensörlerin izlediği yazar. Altında personelin şu an kimin yanında olduğu. Sağda
   kullanımdaki her bileklik bir satır: numarası ve rengi, nabız, oksijen, bilgi. Ölçülemeyen değerin
   yerinde turuncu "ölçülemedi" yazar. Son sütunda
   ("Takip") personel gerekmiyorsa "Cihazlar izliyor", gerekiyorsa turuncu yazıyla sebebi
-  ("Nabzı durdu"); altında son bakıştan beri geçen süre. Sensör sorunu varsa satırın altında
-  turuncu yazar (ör. "Parmak cihazı takılamadı"). Sağ üstte "Yeni olay" düğmesi.
+  ("Nabzı durdu"); altında son bakıştan beri geçen süre. Sensör sorunu varsa değerin altında
+  turuncu yazar (parmak cihazınınki oksijenin altında, ör. "Parmak cihazı takılamadı"). Sağ üstte "Yeni olay" düğmesi.
   Normal dışı değer sarı, kritik değer kırmızı kutudadır: rengi hangi değerin değiştirdiği
   görünür. Kutu, satırın rengiyle aynı anda değişir.
 - **Kazazede:** Bir satıra dokununca açılır. Üstte rengin sebebi (ör. "Kritik: nabız"), olay

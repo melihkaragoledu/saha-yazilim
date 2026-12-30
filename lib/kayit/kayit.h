@@ -47,11 +47,13 @@
 // (UTF-8). İki tür:
 //   - Olay özeti: en üstte morlar ayrı yazılır: kaç dakikadır yaşam belirtisi yok. START'ta
 //     çok yaralı varken sıra önce kırmızılarındır, ekip yeterliyse kalbi durana hemen
-//     bakılır; buna ATT karar verir. Altında gitme sırası, renk renk: kırmızı, belirsiz,
+//     bakılır; buna ATT karar verir. Altında öncelik sırası, renk renk: kırmızı, belirsiz,
 //     sarı, yeşil. Kırmızılarda önce şu an nabzı olmayan, sonra nabzı bir kez
 //     durmuş olan gelir; gerisi bileklik numarasıyla. Belirsizin kırmızıdan sonra gelmesi
 //     proje kararı (sıradaki kazazede ile aynı).
-//   - Kazazede: QR oluştuğu andaki son değerler, olay (düşme, yanık...), cihaz sorunları,
+//     Alerjisi olanın yanında "ALERJİ VAR" yazar.
+//   - Kazazede: varsa alerji, QR oluştuğu andaki son değerler (ölçülemediyse cihazın hâli
+//     ve son ölçülen), olay (düşme, yanık...),
 //     söyledikleri (bilgi.h), takip süresi ve değişim: 30, 20, 10, 5 dakika önceki ve son
 //     dakikanın ortalamaları.
 // Metin personel bilekliğinde en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında

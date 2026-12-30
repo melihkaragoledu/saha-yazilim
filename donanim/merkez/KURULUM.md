@@ -96,7 +96,7 @@ senaryosu; tablo boş başlar, ATT 25. dakikada gelir). **Değerler gerçek öl�
 
 - "DENEME · ÖRNEK VERİ" yazısının altında örnek olay başlayalı geçen süre yazar. Yazıya
   dokununca (ya da sağ ok tuşuyla) 1 dakika ileri gider. Arada biri kötüleşirse ya da sensörü
-  çıkarsa tam o anda durur; "İLK GİDİLECEK" kutusu kaçırılmaz. Sonra yeniden dokunun.
+  çıkarsa tam o anda durur; "ÖNCELİKLİ KAZAZEDE" kutusu kaçırılmaz. Sonra yeniden dokunun.
 - "Yeni olay" → "Evet": deneme baştan başlar.
 - ESC ile ya da "Yeni olay" → "Çıkış" ile kapanır. Pi yeniden açılınca normal program yine kendiliğinden gelir.
 
