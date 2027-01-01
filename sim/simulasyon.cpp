@@ -13,17 +13,7 @@ const char* sebepAdi(Sebep s) {
     case Sebep::Kotulesti: return "kötüleşti";
     case Sebep::NabizDondu: return "nabzı geri geldi";
     case Sebep::IlkBakis: return "ilk bakış";
-    case Sebep::YeniKazazede: return "yeni kazazede";
     default: return "sensör";
-  }
-}
-
-// Tür ekranında personelin basacağı düğme.
-const char* yasDugmesi(Yas y) {
-  switch (y) {
-    case Yas::Cocuk: return "Çocuk";
-    case Yas::Bebek: return "Bebek";
-    default: return "Yetişkin";
   }
 }
 
@@ -40,7 +30,7 @@ const char* renkAdi(Renk r) {
 }  // namespace
 
 Simulasyon::Simulasyon(const SanalKazazede sahne[], int adet, const SimAyarlari& ayar)
-    : ayar_(ayar), canta_(ayar.kitNo), kol_(ayar.kitNo), rastgele_(ayar.tohum) {
+    : ayar_(ayar), canta_(ayar.kitNo), rastgele_(ayar.tohum) {
   adet_ = adet;
   if (adet_ < 0) adet_ = 0;
   if (adet_ > kSahneEnFazla) adet_ = kSahneEnFazla;
@@ -57,11 +47,18 @@ int Simulasyon::sahneOf(int bileklik) const {
   return -1;
 }
 
-bool Simulasyon::bakilmamisVar() const {
+int Simulasyon::bakilmamis() const {
   for (int i = 0; i < adet_; ++i) {
-    if (bileklik_[i] < 0) return true;
+    if (bileklik_[i] < 0) return i;
   }
-  return false;
+  return -1;
+}
+
+int Simulasyon::bosBileklik(uint32_t t) const {
+  for (int b = 0; b < kKitBoyu; ++b) {
+    if (!kullanimda(canta_.kit()[b], t) && sahneOf(b) < 0) return b;
+  }
+  return -1;
 }
 
 void Simulasyon::olay(OlayTuru tur, uint32_t t, int bileklik, int sahne, Sebep sebep, Renk renk,
@@ -94,15 +91,11 @@ void Simulasyon::saniye() {
   for (int i = 0; i < adet_; ++i) {
     if (bileklik_[i] >= 0) sensor_[i].saniye(sahne_[i], t, rastgele_, canta_, bileklik_[i]);
   }
-  // 2. Çanta ünitesi kayıtları ve sürmekte olan ziyareti günceller; kol ünitesine ekran
-  //    bilgisi gider. Kol ünitesi QR'ı yenilemek isterse çantaya yazar.
+  // 2. Merkez kayıtları günceller.
   canta_.saniye(t);
-  kolaEkranGonder(t);
-  uint8_t m[kMesajEnFazlaBayt];
-  cantayaGonder(m, kol_.saniye(t, m), t);
   // 3. Personel.
   personel(t);
-  // 4. Renk değişimleri (ilk ziyareti bitmiş kazazedelerde).
+  // 4. Renk değişimleri (ilk bakışı bitmiş kazazedelerde).
   for (int b = 0; b < kKitBoyu; ++b) {
     if (!renkBiliniyor_[b]) continue;
     const Renk r = kazazedeKarari(canta_.kit()[b], t).renk;
@@ -114,201 +107,135 @@ void Simulasyon::saniye() {
   simdi_ += 1000;
 }
 
-void Simulasyon::kolaEkranGonder(uint32_t t) {
-  uint8_t m[kMesajEnFazlaBayt];
-  kol_.mesajAl(m, canta_.ekranMesajiHazirla(t, m), t);
+// Tablet hedeften başka biri için "ÖNCE BURAYA GİT" yazıyor mu?
+bool Simulasyon::acilCagri(uint32_t t) const {
+  const EkranBilgisi e = canta_.ekranBilgisi(t);
+  return e.siraVar && e.siraKazazede != hedefBileklik_ && acilGit(e.sebep, e.siraRenk);
 }
 
-// Kol ünitesinin mesajı çantaya gider; çanta hemen cevap verir: istenen QR'ın parçaları ve
-// yeni ekran bilgisi.
-void Simulasyon::cantayaGonder(const uint8_t m[], int n, uint32_t t) {
-  if (n <= 0) return;
-  canta_.mesajAl(m, n, t);
-  uint8_t cevap[kMesajEnFazlaBayt];
-  if (m[0] == static_cast<uint8_t>(MesajTuru::QrIste)) {
-    for (int p = 0; p < canta_.qrParcaAdedi(); ++p) {
-      kol_.mesajAl(cevap, canta_.qrParcaMesajiHazirla(p, cevap), t);
-    }
+// Gidilecek kazazede varsa personel yürümeye başlar.
+void Simulasyon::yolaCik(uint32_t t) {
+  const EkranBilgisi e = canta_.ekranBilgisi(t);
+  const int yeni = bakilmamis();
+  const int bos = bosBileklik(t);
+  // Tabletin gösterdiği kazazede bekleyebilir mi? Yalnız cihaz kontrolü ise bekler.
+  const bool beklemez = e.siraVar && e.sebep != Sebep::Sensor;
+  bool yeniye = false;
+  if (!beklemez && yeni >= 0 && bos >= 0) {
+    hedefSahne_ = yeni;
+    hedefBileklik_ = bos;
+    yeniye = true;
+  } else if (e.siraVar) {
+    hedefBileklik_ = e.siraKazazede;
+    hedefSahne_ = sahneOf(e.siraKazazede);
+  } else {
+    if (e.baskaSor) canta_.baskaYok(t);  // herkese bakıldı ya da bileklik kalmadı
+    return;
   }
-  kolaEkranGonder(t);
+  olay(OlayTuru::YolaCikti, t, hedefBileklik_, hedefSahne_,
+       yeniye ? Sebep::IlkBakis : e.sebep);
+  olaylar_.back().yeni = yeniye;
+  is_ = Is::Yolda;
+  isBitisMs_ = t + static_cast<uint32_t>(ayar_.yurumeMs);
 }
 
-bool Simulasyon::bas(const char* dugme, uint32_t t) {
-  const Gorunum& g = kol_.gorunum();
-  for (int i = 0; i < g.dugmeSayisi; ++i) {
-    if (std::strcmp(g.dugme[i], dugme) == 0) {
-      uint8_t m[kMesajEnFazlaBayt];
-      cantayaGonder(m, kol_.dugmeBas(i, t, m), t);
-      return true;
-    }
-  }
-  return false;  // ekranda böyle bir düğme yok
+void Simulasyon::bakisBaslat(uint32_t t) {
+  is_ = Is::Bakiyor;
+  bakisBasMs_ = t;
+  yasMs_ = t;
+  tekDeger_ = false;
+  olay(OlayTuru::BakisBasladi, t, hedefBileklik_, hedefSahne_);
 }
 
-int Simulasyon::qrMetni(int kazazede, char* yazi, int boyut) {
-  const uint32_t t = simdi_;
-  kolaEkranGonder(t);
-  if (kol_.gorunum().sayfa == Sayfa::Uyari) bas("Kal", t);  // ATT geldi: kimse yürümüyor
-  if (kol_.gorunum().sayfa != Sayfa::Qr) {
-    bas("Menü", t);
-    bas("ATT: QR", t);
-  }
-  for (int i = 0; i <= kKitBoyu && kol_.gorunum().kazazede != kazazede; ++i) bas("Sonraki", t);
-  const int n = kol_.qrUzunluk();
-  if (kol_.gorunum().kazazede != kazazede || n == 0 || n >= boyut) return -1;
-  for (int i = 0; i <= n; ++i) yazi[i] = kol_.qrYazi()[i];  // sondaki '\0' dahil
-  return n;
-}
-
-// Personel kazazedenin bilekliğinin düğmesine basar. Yeni kazazedenin olayını kol
-// ünitesinden işaretler.
-void Simulasyon::ziyaretBaslat(uint32_t t, bool yeni) {
-  uint8_t m[kMesajEnFazlaBayt];
-  canta_.mesajAl(m, dugmeMesaji(ayar_.kitNo, hedefBileklik_, m), t);
-  kolaEkranGonder(t);
-  is_ = Is::Ziyarette;
-  sonEkran_ = kol_.bilgi().ekran;
-  ekranBasMs_ = t;
-  olay(OlayTuru::ZiyaretBasladi, t, hedefBileklik_, hedefSahne_);
-  if (yeni) oykuIsaretle(t);
-  if (is_ == Is::Ziyarette && sonEkran_ == Ekran::Bitti) ziyaretiBitir(t, OlayTuru::ZiyaretBitti);
-}
-
-// Menü → Olay: sahnedeki olaylar sırayla işaretlenir. Uyarı varsa önce ona bakılır.
-void Simulasyon::oykuIsaretle(uint32_t t) {
-  const uint8_t oyku = sahne_[hedefSahne_].oyku;
-  if (oyku == 0) return;
-  uyariyaBak(t);
-  bas("Menü", t);
-  bas("Olay", t);
-  for (int i = 0; i < kOykuSayisi; ++i) {
-    if ((oyku / kOykuDegeri[i]) % 2 == 1) bas("İşaretle", t);
-    bas("Sonraki", t);
-  }
-  bas("Tamam", t);
-}
-
-// Kol ünitesi ziyaret sürerken başka bir kazazedenin kırmızıya döndüğünü söylüyorsa:
-// uyarideGit ise ziyaret bırakılır, değilse personel kalır. Döner: ziyaret bırakıldı mı.
-bool Simulasyon::uyariyaBak(uint32_t t) {
-  if (kol_.gorunum().sayfa != Sayfa::Uyari) return false;
-  if (!ayar_.uyarideGit) {
-    bas("Kal", t);
-    return false;
-  }
-  bas("Git", t);
-  ziyaretiBitir(t, OlayTuru::Birakildi);
-  return true;
-}
-
-void Simulasyon::ziyaretiBitir(uint32_t t, OlayTuru tur) {
-  const Renk r = kazazedeKarari(canta_.kit()[hedefBileklik_], t).renk;
+void Simulasyon::bakisiBitir(uint32_t t, OlayTuru tur) {
+  if (tur != OlayTuru::Birakildi) canta_.bakildi(hedefBileklik_, t);
+  const Kazazede& k = canta_.kit()[hedefBileklik_];
+  const Renk r = kazazedeKarari(k, t).renk;
   olay(tur, t, hedefBileklik_, hedefSahne_, Sebep::Sensor, r);
-  renkBiliniyor_[hedefBileklik_] = true;
-  sonRenk_[hedefBileklik_] = r;
+  if (k.olculdu) {
+    renkBiliniyor_[hedefBileklik_] = true;
+    sonRenk_[hedefBileklik_] = r;
+  }
+  // Cihazları takamadan gitti: tablet bu kazazedeyi bilmez, sonra yeniden başlanır.
+  if (!kullanimda(k, t)) bileklik_[hedefSahne_] = -1;
   is_ = Is::Bos;
   hedefBileklik_ = -1;
   hedefSahne_ = -1;
 }
 
 void Simulasyon::personel(uint32_t t) {
-  switch (is_) {
-    case Is::Bos: {
-      // Bakılmamış kazazede olup olmadığı değişince personel kol ünitesine söyler.
-      if (bakilmamisVar() && !kol_.bakilmamis()) bas("Bakılmamış var", t);
-      if (!bakilmamisVar() && kol_.bakilmamis()) bas("Hepsine bakıldı", t);
-      const Gorunum& g = kol_.gorunum();
-      if (g.sayfa != Sayfa::Git) return;  // gidilecek kazazede yok: bekler
-      const Sebep sebep = kol_.bilgi().sebep;
-      if (g.kazazede < 0) {
-        // Sahnede sıradaki bakılmamış kazazede; kitteki ilk boş bileklik.
-        hedefSahne_ = -1;
-        for (int i = 0; i < adet_ && hedefSahne_ < 0; ++i) {
-          if (bileklik_[i] < 0) hedefSahne_ = i;
-        }
-        hedefBileklik_ = -1;
-        for (int b = 0; b < kKitBoyu && hedefBileklik_ < 0; ++b) {
-          if (!kullanimda(canta_.kit()[b], t) && sahneOf(b) < 0) hedefBileklik_ = b;
-        }
-        if (hedefSahne_ < 0 || hedefBileklik_ < 0) return;
-      } else {
-        hedefBileklik_ = g.kazazede;
-        hedefSahne_ = sahneOf(g.kazazede);
-      }
-      olay(OlayTuru::YolaCikti, t, hedefBileklik_, hedefSahne_, sebep);
-      is_ = Is::Yolda;
-      isBitisMs_ = t + static_cast<uint32_t>(ayar_.yurumeMs);
-      return;
-    }
-    case Is::Yolda: {
-      // Yürürken kol ünitesi başka bir kazazedenin kırmızıya döndüğünü (ya da kırmızıda
-      // nabzının geri geldiğini) gösterirse ona gidilir.
-      const Gorunum& g = kol_.gorunum();
-      const Sebep sebep = kol_.bilgi().sebep;
-      const bool kirmizi = g.sayfa == Sayfa::Git && acilGit(sebep, kol_.bilgi().siraRenk);
-      if (ayar_.uyarideGit && kirmizi && g.kazazede != hedefBileklik_) {
-        hedefBileklik_ = g.kazazede;
-        hedefSahne_ = sahneOf(g.kazazede);
-        olay(OlayTuru::YolaCikti, t, hedefBileklik_, hedefSahne_, sebep);
-        isBitisMs_ = t + static_cast<uint32_t>(ayar_.yurumeMs);
-        return;
-      }
-      if (farkMs(t, isBitisMs_) < 0) return;
-      const bool yeni = bileklik_[hedefSahne_] < 0;
-      if (yeni) bileklik_[hedefSahne_] = hedefBileklik_;  // yeni kazazede: bileklik takılır
-      if (sensor_[hedefSahne_].sorunVar()) {
-        is_ = Is::Duzeltiyor;
-        isBitisMs_ = t + static_cast<uint32_t>(ayar_.duzeltmeMs);
-        return;
-      }
-      ziyaretBaslat(t, yeni);
-      return;
-    }
-    case Is::Duzeltiyor:
-      if (farkMs(t, isBitisMs_) < 0) return;
-      sensor_[hedefSahne_].duzelt();
-      olay(OlayTuru::SensorDuzeltildi, t, hedefBileklik_, hedefSahne_);
-      ziyaretBaslat(t, false);
-      return;
-    case Is::Ziyarette:
-      break;
-  }
-
-  // Ziyaret: kol ünitesindeki işi kazazedenin gerçek durumuna göre yapar. Çanta ziyareti bu
-  // saniye güncelledi (canta_.saniye).
-  if (uyariyaBak(t)) return;
-  const Ekran ekran = kol_.bilgi().ekran;
-  if (ekran != sonEkran_) {
-    sonEkran_ = ekran;
-    ekranBasMs_ = t;
-  }
-  if (sonEkran_ == Ekran::Bitti) {
-    ziyaretiBitir(t, OlayTuru::ZiyaretBitti);
+  if (is_ == Is::Bos) {
+    yolaCik(t);
     return;
   }
-  const int32_t gecen = farkMs(t, ekranBasMs_);
+  // Yolda ya da bakarken: tablet acil birini gösterirse ona gidilir.
+  if (is_ != Is::Duzeltiyor && ayar_.uyarideGit && acilCagri(t)) {
+    if (is_ == Is::Bakiyor) {
+      bakisiBitir(t, OlayTuru::Birakildi);
+      return;
+    }
+    yolaCik(t);
+    return;
+  }
+  if (is_ == Is::Bakiyor) {
+    bakisSaniyesi(t);
+    return;
+  }
+  if (farkMs(t, isBitisMs_) < 0) return;  // yürüyor ya da cihazı düzeltiyor
+  if (is_ == Is::Duzeltiyor) {
+    sensor_[hedefSahne_].duzelt();
+    olay(OlayTuru::SensorDuzeltildi, t, hedefBileklik_, hedefSahne_);
+    bakisBaslat(t);
+    return;
+  }
+  bileklik_[hedefSahne_] = hedefBileklik_;  // vardı; yeni kazazedeye bileklik verilir
+  if (sensor_[hedefSahne_].sorunVar()) {
+    is_ = Is::Duzeltiyor;
+    isBitisMs_ = t + static_cast<uint32_t>(ayar_.duzeltmeMs);
+    return;
+  }
+  bakisBaslat(t);
+}
+
+// Kazazedenin başında: yaş, olay, cihazlar, sonra değerler beklenir ve "Baktım".
+void Simulasyon::bakisSaniyesi(uint32_t t) {
+  const int b = hedefBileklik_;
   const SanalKazazede& s = sahne_[hedefSahne_];
   SanalSensorler& sensor = sensor_[hedefSahne_];
-  const bool cevapZamani = gecen >= ayar_.cevapMs;
-  switch (sonEkran_) {
-    case Ekran::Tur:
-      if (cevapZamani) bas(yasDugmesi(s.yas), t);
-      break;
-    case Ekran::SensorTak:
-      if (gecen >= ayar_.sensorTakmaMs && !sensor.takildi()) sensor.cihazlariTak(s);
-      break;
-    case Ekran::Olcuyor:
-      if (gecen >= ayar_.enUzunBeklemeMs) {
-        bas("Menü", t);
-        bas("Ziyareti bitir", t);
-        ziyaretiBitir(t, OlayTuru::Atlandi);
-        return;
-      }
-      break;
-    default:
-      break;
+  const Kazazede& k = canta_.kit()[b];
+  const int32_t gecen = farkMs(t, bakisBasMs_);
+
+  if (!k.turSecildi) {
+    if (gecen < ayar_.cevapMs) return;
+    canta_.yasSec(b, s.yas);
+    for (int i = 0; i < kOykuSayisi; ++i) {
+      if ((s.oyku / kOykuDegeri[i]) % 2 == 1) canta_.olayDokun(b, static_cast<Oyku>(i));
+    }
+    yasMs_ = t;
+    return;
   }
-  if (kol_.bilgi().ekran == Ekran::Bitti) ziyaretiBitir(t, OlayTuru::ZiyaretBitti);
+  if (!sensor.takildi()) {
+    if (farkMs(t, yasMs_) >= ayar_.sensorTakmaMs) sensor.cihazlariTak(s);
+    return;
+  }
+
+  const Bulgular bulgu = anlikBulgular(k, t);
+  const Renk renk = triyaj(bulgu).renk;
+  if (!k.olculdu && renk == Renk::Kirmizi) {  // etiketle ve geç
+    bakisiBitir(t, OlayTuru::BakisBitti);
+    return;
+  }
+  if (renk == Renk::Belirsiz) {  // hiç değer yok
+    tekDeger_ = false;
+    if (gecen >= ayar_.enUzunBeklemeMs) bakisiBitir(t, OlayTuru::Atlandi);
+    return;
+  }
+  if (degerEksik(bulgu)) {  // biri geldi, öteki bir süre beklenir
+    if (!tekDeger_) tekDegerMs_ = t;
+    tekDeger_ = true;
+    if (farkMs(t, tekDegerMs_) < ayar_.tekDegerMs) return;
+  }
+  if (!k.olculdu || gecen >= ayar_.tekrarBakisMs) bakisiBitir(t, OlayTuru::BakisBitti);
 }
 
 void Simulasyon::olayYaz(const Olay& o, char* yazi, int boyut) const {
@@ -325,7 +252,7 @@ void Simulasyon::olayYaz(const Olay& o, char* yazi, int boyut) const {
   }
   switch (o.tur) {
     case OlayTuru::YolaCikti:
-      if (o.sebep == Sebep::YeniKazazede) {
+      if (o.yeni) {
         const char* yeniAd = "?";
         if (o.sahne >= 0) yeniAd = sahne_[o.sahne].ad;
         std::snprintf(yazi, n, "%02u:%02u  sıradaki: yeni kazazede (%s), H%02d takılacak", dk, sn,
@@ -337,18 +264,18 @@ void Simulasyon::olayYaz(const Olay& o, char* yazi, int boyut) const {
     case OlayTuru::SensorDuzeltildi:
       std::snprintf(yazi, n, "%02u:%02u  %s: sensör yerine takıldı", dk, sn, kim);
       break;
-    case OlayTuru::ZiyaretBasladi:
-      std::snprintf(yazi, n, "%02u:%02u  %s: ziyaret başladı", dk, sn, kim);
+    case OlayTuru::BakisBasladi:
+      std::snprintf(yazi, n, "%02u:%02u  %s: bakış başladı", dk, sn, kim);
       break;
-    case OlayTuru::ZiyaretBitti:
-      std::snprintf(yazi, n, "%02u:%02u  %s: ziyaret bitti, %s", dk, sn, kim, renkAdi(o.renk));
+    case OlayTuru::BakisBitti:
+      std::snprintf(yazi, n, "%02u:%02u  %s: bakış bitti, %s", dk, sn, kim, renkAdi(o.renk));
       break;
     case OlayTuru::Atlandi:
-      std::snprintf(yazi, n, "%02u:%02u  %s: ölçüm gelmedi, ziyaret atlandı, %s", dk, sn, kim,
+      std::snprintf(yazi, n, "%02u:%02u  %s: ölçüm gelmedi, yine de bakıldı, %s", dk, sn, kim,
                     renkAdi(o.renk));
       break;
     case OlayTuru::Birakildi:
-      std::snprintf(yazi, n, "%02u:%02u  %s: başka kazazede kırmızıya döndü, ziyaret bırakıldı, %s",
+      std::snprintf(yazi, n, "%02u:%02u  %s: başka kazazede kırmızıya döndü, bakış yarıda kaldı, %s",
                     dk, sn, kim, renkAdi(o.renk));
       break;
     case OlayTuru::RenkDegisti:

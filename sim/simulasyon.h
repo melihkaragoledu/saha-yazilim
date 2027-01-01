@@ -1,25 +1,22 @@
 // Simülasyon: sanal kazazedeler, bir kit ve bir sanal personel, saniye saniye.
 //
-// Kit gerçekteki gibi mesajlarla konuşur (mesaj.h): sensörler, bilekliğin düğmesi ve kol
-// ünitesi (kol.h) çanta ünitesine (canta.h) mesaj gönderir; çanta kol ünitesine ekran
-// bilgisini ve QR parçalarını gönderir. Personel kol ünitesinin ekranını okur, düğmelerine
-// basar. Böylece haberleşme ve kol ünitesinin sayfaları da denenir.
+// Kit gerçekteki gibi çalışır: sensörler merkeze (canta.h) mesaj gönderir (mesaj.h); sanal
+// personel tablette ne yazdığına bakar (EkranBilgisi) ve dokunur (yasSec, bakildi...).
 //
 // Her saniye sırasıyla:
 //   1. Sahnedeki kazazedelerin sensörleri okuma mesajı gönderir (sanal.h).
-//   2. Çanta ünitesi kitteki her kazazedeyi ve sürmekte olan ziyareti günceller, kol
-//      ünitesine ekran bilgisini gönderir.
-//   3. Sanal personel çalışır: kol ünitesinin gösterdiği sıradaki kazazedeye yürür,
-//      bilekliğin düğmesine basıp ziyareti başlatır. Kol ünitesinin ekranına göre yaş
-//      grubunu seçer, sensörleri takar; yeni
-//      kazazedenin olayını işaretler. Yerinden çıkmış sensörü görürse yerine takar.
+//   2. Merkez kitteki her kazazedeyi günceller.
+//   3. Sanal personel çalışır: tabletin gösterdiği sıradaki kazazedeye yürür. İlk bakışta
+//      yaş grubunu seçer, olayı işaretler, cihazları takar. Yerinden çıkmış cihazı yerine
+//      takar. Değerler gelince "Baktım"a basar. Bileklik takılmamış kazazede varsa önce ona
+//      gider; yalnız kötüleşen ya da ilk bakışı yarıda kalan biri varsa o önce gelir.
 //   4. Renk değişimleri günlüğe yazılır.
 // ATT gelince simülasyon biter; kayıt ve QR metinleri o anki kitten alınır.
 //
-// Ziyaret sürerken ya da yürürken kol ünitesi başka bir kazazedenin kırmızıya döndüğünü
-// söylerse personel ziyareti bırakıp (bilinenler kayda yazılır) ya da yolunu değiştirip ona
-// gider (uyarideGit; kapalıysa önce elindeki işi bitirir). Sahnede bileklik alamayan
-// kazazede kalırsa (kitte 10 bileklik var) personel ona gitmez.
+// Bakarken ya da yürürken tablet başka bir kazazedenin kırmızıya döndüğünü yazarsa personel
+// bırakıp ona gider (uyarideGit; kapalıysa önce elindeki işi bitirir). Yarıda kalan ilk bakış
+// sırada kalır, sonra tamamlanır. Sahnede bileklik alamayan kazazede kalırsa (kitte 10
+// bileklik var) personel ona gitmez.
 
 #pragma once
 
@@ -27,7 +24,6 @@
 #include <vector>
 
 #include "canta.h"
-#include "kol.h"
 #include "sanal.h"
 
 constexpr int kSahneEnFazla = 16;
@@ -39,18 +35,20 @@ struct SimAyarlari {
   int32_t cevapMs = 4000;                // bir düğmeye basma, yaş grubunu seçme
   int32_t sensorTakmaMs = 20000;         // bilek ve parmak cihazını takma
   int32_t duzeltmeMs = 10000;            // çıkan sensörü yerine takma
-  int32_t enUzunBeklemeMs = 2 * 60000;   // "ölçülüyor" ekranında en çok bu kadar beklenir
-  bool uyarideGit = true;                // kırmızı uyarısında ziyareti bırakıp gider
+  int32_t enUzunBeklemeMs = 2 * 60000;   // hiç değer gelmezse en çok bu kadar beklenir
+  int32_t tekDegerMs = 30000;            // bir değer geldi, öteki gelmedi: bu kadar beklenir
+  int32_t tekrarBakisMs = 10000;         // tekrar bakış en az bu kadar sürer
+  bool uyarideGit = true;                // kırmızı uyarısında bırakıp gider
   uint32_t tohum = 1;                    // rastgele sayılar: aynı tohum, aynı simülasyon
 };
 
 enum class OlayTuru {
   YolaCikti,         // personel sıradaki kazazedeye yürüyor
   SensorDuzeltildi,  // personel yerinden çıkan sensörü taktı
-  ZiyaretBasladi,
-  ZiyaretBitti,
-  Atlandi,           // ölçüm gelmedi, personel ziyareti bitirdi
-  Birakildi,         // başka kazazede kırmızıya döndü, personel ziyareti bıraktı
+  BakisBasladi,
+  BakisBitti,        // personel "Baktım"a bastı
+  Atlandi,           // ölçüm gelmedi, personel yine de "Baktım"a bastı
+  Birakildi,         // başka kazazede kırmızıya döndü, personel "Baktım"a basmadan gitti
   RenkDegisti,
   AttGeldi
 };
@@ -61,7 +59,8 @@ struct Olay {
   int bileklik = -1;            // 0 = H01
   int sahne = -1;               // senaryodaki kazazede
   Sebep sebep = Sebep::Sensor;  // YolaCikti
-  Renk renk = Renk::Belirsiz;   // ZiyaretBitti, Atlandi, RenkDegisti: yeni renk
+  bool yeni = false;            // YolaCikti: bileklik takılmamış kazazedeye
+  Renk renk = Renk::Belirsiz;   // BakisBitti, Atlandi, RenkDegisti: yeni renk
   Renk onceki = Renk::Belirsiz; // RenkDegisti
 };
 
@@ -81,36 +80,26 @@ class Simulasyon {
   int sahneAdedi() const { return adet_; }
   const SanalKazazede& sahne(int i) const { return sahne_[i]; }
   int bileklikOf(int sahne) const { return bileklik_[sahne]; }  // -1 = bileklik takılmadı
+  int bakilan() const { return is_ == Is::Bakiyor ? hedefBileklik_ : -1; }  // personel başında
   int sahneOf(int bileklik) const;                               // -1 = bileklik boşta
 
-  const KolUnitesi& kol() const { return kol_; }
-
-  // ATT geldi: personel kol ünitesinde QR sayfasını açar, kazazedenin QR'ına gelene kadar
-  // "Sonraki"ye basar. Kol ünitesi metni çantadan ister (QrIste); çanta parça parça
-  // gönderir (QrParca). kazazede -1 = olay özeti. Döner: metnin uzunluğu; metin gelmezse
-  // ya da yer yetmezse -1.
-  int qrMetni(int kazazede, char* yazi, int boyut);
-
   const std::vector<Olay>& olaylar() const { return olaylar_; }
-  // Günlük satırı, ör. "12:35  H03 (iç kanama)  ziyaret bitti: SARI".
+  // Günlük satırı, ör. "12:35  H03 (iç kanama)  bakış bitti, SARI".
   void olayYaz(const Olay& o, char* yazi, int boyut) const;
 
  private:
-  enum class Is { Bos, Yolda, Duzeltiyor, Ziyarette };
+  enum class Is { Bos, Yolda, Duzeltiyor, Bakiyor };
 
   void personel(uint32_t t);
-  void ziyaretBaslat(uint32_t t, bool yeni);
-  void ziyaretiBitir(uint32_t t, OlayTuru tur);
-  bool uyariyaBak(uint32_t t);
-  void oykuIsaretle(uint32_t t);
-  bool bakilmamisVar() const;
+  void yolaCik(uint32_t t);
+  void bakisBaslat(uint32_t t);
+  void bakisSaniyesi(uint32_t t);
+  void bakisiBitir(uint32_t t, OlayTuru tur);
+  bool acilCagri(uint32_t t) const;
+  int bakilmamis() const;   // bileklik takılmamış ilk kazazede; -1 = yok
+  int bosBileklik(uint32_t t) const;  // -1 = yok
   void olay(OlayTuru tur, uint32_t t, int bileklik, int sahne, Sebep sebep = Sebep::Sensor,
             Renk renk = Renk::Belirsiz, Renk onceki = Renk::Belirsiz);
-
-  // Çanta ile kol ünitesi arasındaki telsiz: mesajlar hemen ve kaybolmadan gider.
-  void kolaEkranGonder(uint32_t t);
-  void cantayaGonder(const uint8_t m[], int n, uint32_t t);
-  bool bas(const char* dugme, uint32_t t);  // personel kol ünitesinde bu düğmeye basar
 
   SimAyarlari ayar_;
   SanalKazazede sahne_[kSahneEnFazla];
@@ -118,7 +107,6 @@ class Simulasyon {
   int bileklik_[kSahneEnFazla];  // sahnedeki kazazedenin bilekliği
   int adet_;
   Canta canta_;
-  KolUnitesi kol_;
   Rastgele rastgele_;
   uint32_t simdi_ = 0;
   bool bitti_ = false;
@@ -127,8 +115,10 @@ class Simulasyon {
   uint32_t isBitisMs_ = 0;
   int hedefBileklik_ = -1;
   int hedefSahne_ = -1;
-  Ekran sonEkran_ = Ekran::Bitti;
-  uint32_t ekranBasMs_ = 0;
+  uint32_t bakisBasMs_ = 0;   // bakış ne zaman başladı
+  uint32_t yasMs_ = 0;        // yaş grubu ne zaman seçildi
+  bool tekDeger_ = false;     // yalnız bir değer geldi, öteki bekleniyor
+  uint32_t tekDegerMs_ = 0;   // ne zamandan beri
 
   bool renkBiliniyor_[kKitBoyu] = {};
   Renk sonRenk_[kKitBoyu] = {};

@@ -1,4 +1,4 @@
-// İki bilekliğin (kazazede ve personel) ortak parçaları: ekran, LED şerit, titreşim motoru,
+// Bilekliğin parçaları: ekran, LED şerit, titreşim motoru,
 // düğme ve pil. Bağlantılar donanim/README.md'de.
 
 #pragma once
@@ -10,18 +10,22 @@
 
 #include "triyaj.h"  // Renk
 
-// XIAO ESP32S3 pinleri (GPIO numaraları; README'deki tablo).
-constexpr int kPilPini = 1;     // D0
-constexpr int kEkranDc = 2;     // D1
-constexpr int kEkranCs = 3;     // D2
-constexpr int kEkranRst = 4;    // D3
-constexpr int kSda = 5;         // D4
-constexpr int kScl = 6;         // D5
-constexpr int kLedPini = 43;    // D6
-constexpr int kDugmePini = 44;  // D7
-constexpr int kEkranSaat = 7;   // D8
-constexpr int kMotorPini = 8;   // D9
-constexpr int kEkranVeri = 9;   // D10
+// ESP32-S3 Super Mini'nin uçları (GPIO numaraları; README'deki tablo).
+constexpr int kPilPini = 1;
+constexpr int kEkranDc = 2;
+constexpr int kEkranCs = 3;
+constexpr int kEkranRst = 4;
+constexpr int kSda = 5;
+constexpr int kScl = 6;
+// Parmak sensörünün I²C hattı. İki MAX30102'nin adresi aynı (0x57) olduğu için ayrı hatta.
+// Proje kararı: bağlantı şeması belli olunca bu iki sayı değişebilir.
+constexpr int kParmakSda = 10;
+constexpr int kParmakScl = 11;
+constexpr int kLedPini = 43;    // TX
+constexpr int kDugmePini = 44;  // RX
+constexpr int kEkranSaat = 7;
+constexpr int kMotorPini = 8;
+constexpr int kEkranVeri = 9;
 constexpr int kLedSayisi = 8;
 
 constexpr int kEkranEn = 240;  // piksel; ekran kare

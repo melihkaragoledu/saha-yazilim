@@ -1,6 +1,6 @@
 // Merkezin programı (Raspberry Pi 4, 7" dokunmatik ekran). Kurulumu: KURULUM.md.
 //
-// Eskiden "çanta ünitesi" denen iş burada: cihazlardan gelen mesajlar (merkez.h), renk ve
+// Bilekliklerden gelen mesajlar (udp.h), renk ve
 // sıra kararı (lib/haber/canta.h), kalıcı kayıt (dakikada bir kit.bin; yeni olayda eski
 // olay olay_001.bin, olay_002.bin... olarak saklanır), ekran (ekran.h).
 //
@@ -17,6 +17,7 @@
 #include "ekran.h"
 #include "merkez.h"
 #include "udp.h"
+#include "yazici.h"
 
 namespace {
 
@@ -97,6 +98,10 @@ int main(int argc, char* argv[]) {
       if (olay.type == SDL_MOUSEBUTTONDOWN) {
         dokunuldu(secim, canta, olay.button.x, olay.button.y, simdi);
         if (secim.cikis) bitti = true;
+        if (secim.yazdir) {
+          secim.yazdir = false;
+          secim.yaziciSonucu = fisYazdir(canta, secim.kazazede, simdi, secim.deneme);
+        }
         if (secim.yeniOlay) {
           secim.yeniOlay = false;
           yeniOlayBaslat(secim, simdi);
@@ -108,11 +113,15 @@ int main(int argc, char* argv[]) {
 
     // Ağdan gelenler.
     uint8_t m[kMesajEnFazlaBayt];
-    uint32_t kaynak = 0;
-    int n = mesajAl(m, kaynak);
+    int n = mesajAl(m);
     while (n > 0) {
-      mesajIsle(canta, m, n, kaynak, SDL_GetTicks());
-      n = mesajAl(m, kaynak);
+      canta.mesajAl(m, n, SDL_GetTicks());
+      n = mesajAl(m);
+    }
+    const int basilan = canta.dugmeAl();
+    if (basilan >= 0) {
+      bilekligeBasildi(secim, basilan, SDL_GetTicks());
+      ciz = true;
     }
 
     simdi = SDL_GetTicks();

@@ -29,21 +29,22 @@
 #include "kayit.h"
 #include "senaryolar.h"
 #include "simulasyon.h"
+#include "yazici.h"
 
 namespace {
 
 // std::optional: "Yeni olay"da deneme baştan kurulabilsin diye.
 std::optional<Simulasyon> sim;
 
-// 1 dakika ileri; bir kazazede için yeni çağrı çıkarsa o anda durur. Yeni kazazedeye gitmek
-// (bileklik takılacak) çağrı sayılmaz: ilk bakışlarda her dakika olur.
+// 1 dakika ileri; bir kazazede için yeni çağrı çıkarsa o anda durur. İlk bakış çağrı
+// sayılmaz: olayın başında her dakika olur.
 void dakikaIleriAl() {
   EkranBilgisi once = sim->canta().ekranBilgisi(sim->simdi());
   for (int i = 0; i < 60; ++i) {
     sim->saniye();
     const EkranBilgisi e = sim->canta().ekranBilgisi(sim->simdi());
     const bool ayni = once.siraVar && once.siraKazazede == e.siraKazazede && once.sebep == e.sebep;
-    if (e.siraVar && e.siraKazazede >= 0 && !ayni) return;
+    if (e.siraVar && e.sebep != Sebep::IlkBakis && !ayni) return;
     once = e;
   }
 }
@@ -138,6 +139,10 @@ int main() {
           dokunuldu(secim, sim->canta(), x, y, sim->simdi());
         }
         if (secim.cikis) bitti = true;
+        if (secim.yazdir) {
+          secim.yazdir = false;
+          secim.yaziciSonucu = fisYazdir(sim->canta(), secim.kazazede, sim->simdi(), secim.deneme);
+        }
         if (secim.yeniOlay) {
           secim.yeniOlay = false;
           if (arsiveYaz()) {

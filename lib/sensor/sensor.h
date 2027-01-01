@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-// Bir sensörün durumu. Kol ünitesi bunu simge olarak gösterir.
+// Bir sensörün durumu. Tabletin ekranında yazar.
 enum class SensorDurumu {
   BagliDegil,  // hiç okuma gelmedi: sensör takılmadı ya da eşleşmedi
   Okuyor,      // okuma geliyor, karar için henüz yeterli değil

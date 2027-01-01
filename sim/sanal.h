@@ -67,7 +67,7 @@ struct SanalKazazede {
   ArizaOlayi ariza[kEnFazlaAriza];
   int arizaSayisi = 0;
   bool parmakYarali = false;     // parmak cihazı takılamıyor
-  uint8_t oyku = 0;              // personelin ilk ziyarette işaretlediği olay (değerlerin toplamı)
+  uint8_t oyku = 0;              // personelin ilk bakışta işaretlediği olay (değerlerin toplamı)
 
   // t anındaki gerçek durum.
   Fizyoloji durum(uint32_t t) const;

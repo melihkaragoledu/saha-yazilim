@@ -2,7 +2,7 @@
 //
 // Herkese bakıldıktan sonra, ATT gelene kadar personel merkezin ekranından sorar ve düğmelere
 // basar; yazı yazılmaz. Sorular ilk yardımda bilinen SAMPLE listesindendir (şikâyet, alerji,
-// ilaç, geçmiş hastalık, son yemek, olay); "olay" zaten personel bilekliğinden işaretlenir.
+// ilaç, geçmiş hastalık, son yemek, olay); "olay" zaten Bakış sayfasında işaretlenir.
 // Önemli olanlar başta: sorular yarıda kalırsa en azından onlar bilinsin (proje kararı,
 // 30 Aralık 2026). Seçenekler öneri; doktorun görüşüyle değişebilir.
 //

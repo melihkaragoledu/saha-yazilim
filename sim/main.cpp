@@ -1,5 +1,5 @@
 // Simülatör programı: bir senaryoyu çalıştırır, olay günlüğünü ve ATT geldiğinde
-// kol ünitesinin göstereceği QR metinlerini yazar.
+// tabletin göstereceği QR metinlerini yazar.
 //
 // Kullanım: simulator [senaryo] [tohum] [html]
 //   senaryo: deprem (varsayılan), okul, kalabalik, oncelik
@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "kayit.h"
+#include "qr.h"
 #include "senaryolar.h"
 
 // HTML sayfasının başı.
@@ -22,7 +23,7 @@ void sayfaBasi(FILE* f, const char* tarif, uint32_t tohum) {
                "svg { margin: 1em 2em 1em 0; vertical-align: top; }\n"
                "pre { background: #f4f4f4; padding: 1em; white-space: pre-wrap; }\n"
                "</style>\n</head>\n<body>\n"
-               "<h1>ATT geldiğinde kol ünitesinin göstereceği QR'lar</h1>\n"
+               "<h1>ATT geldiğinde tabletin göstereceği QR'lar</h1>\n"
                "<p>Simülatör: %s (tohum %u).</p>\n"
                "<p>Her QR iki boyda çizildi: kenarı 5 cm ve 3 cm (beyaz kenar dahil). Ekranda "
                "boy yaklaşıktır; tam boy için yazdırın ya da cetvelle ölçün. Telefonun "
@@ -30,10 +31,10 @@ void sayfaBasi(FILE* f, const char* tarif, uint32_t tohum) {
                tarif, static_cast<unsigned>(tohum));
 }
 
-// Kol ünitesinin QR resmini SVG olarak çizer: her kare 1 birim, yan yana siyah kareler tek
+// QR resmini SVG olarak çizer: her kare 1 birim, yan yana siyah kareler tek
 // dikdörtgen; çevresinde 4 kare beyaz boşluk. mm: resmin kenarı, beyaz boşluk dahil.
-void qrCiz(FILE* f, const KolUnitesi& kol, int mm) {
-  const int kenar = kol.qrKenar();
+void qrCiz(FILE* f, const uint8_t resim[], int mm) {
+  const int kenar = qrcodegen_getSize(resim);
   const int tum = kenar + 8;
   std::fprintf(f,
                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-4 -4 %d %d\" "
@@ -44,12 +45,12 @@ void qrCiz(FILE* f, const KolUnitesi& kol, int mm) {
   for (int y = 0; y < kenar; ++y) {
     int x = 0;
     while (x < kenar) {
-      if (!kol.qrSiyah(x, y)) {
+      if (!qrcodegen_getModule(resim, x, y)) {
         ++x;
         continue;
       }
       const int bas = x;
-      while (x < kenar && kol.qrSiyah(x, y)) ++x;
+      while (x < kenar && qrcodegen_getModule(resim, x, y)) ++x;
       std::fprintf(f, "M%d %dh%dv1h-%dz", bas, y, x - bas, x - bas);
     }
   }
@@ -57,17 +58,18 @@ void qrCiz(FILE* f, const KolUnitesi& kol, int mm) {
 }
 
 // Bir QR: başlık, boyu, iki boyda resmi ve altında yazısı.
-void qrYaz(FILE* f, const char* baslik, const char* yazi, const KolUnitesi& kol) {
-  const int kenar = kol.qrKenar();
+void qrYaz(FILE* f, const char* baslik, const char* yazi) {
+  static uint8_t resim[kQrResimBayt];
   std::fprintf(f, "<h2>%s</h2>\n", baslik);
-  if (kenar == 0) {
+  if (!qrResmiYap(yazi, resim)) {
     std::fprintf(f, "<p>QR resmi yapılamadı.</p>\n");
     return;
   }
+  const int kenar = qrcodegen_getSize(resim);
   std::fprintf(f, "<p>%d bayt; %d × %d kare (QR sürüm %d)</p>\n",
                static_cast<int>(std::strlen(yazi)), kenar, kenar, (kenar - 17) / 4);
-  qrCiz(f, kol, 50);
-  qrCiz(f, kol, 30);
+  qrCiz(f, resim, 50);
+  qrCiz(f, resim, 30);
   std::fprintf(f, "<pre>");
   for (const char* c = yazi; *c != '\0'; ++c) {
     if (*c == '<') {
@@ -119,20 +121,19 @@ int main(int argc, char** argv) {
     std::printf("%s\n", satir);
   }
 
-  // QR metinleri kol ünitesine gerçekteki gibi mesajlarla, parça parça gelir.
   const uint32_t t = sim.simdi();
   static char qr[3000];
   std::printf("\n===== Olay özeti QR'ı =====\n");
-  int n = sim.qrMetni(-1, qr, sizeof qr);
+  int n = olayOzeti(sim.kit(), kKitBoyu, ayar.kitNo, t, qr, sizeof qr);
   std::printf("%s[%d bayt]\n", qr, n);
-  if (html != nullptr) qrYaz(html, "Olay özeti", qr, sim.kol());
+  if (html != nullptr) qrYaz(html, "Olay özeti", qr);
   for (int b = 0; b < kKitBoyu; ++b) {
     if (!kullanimda(sim.kit()[b], t)) continue;
     std::snprintf(satir, sizeof satir, "H%02d QR'ı (%s)", b + 1, sim.sahne(sim.sahneOf(b)).ad);
     std::printf("\n===== %s =====\n", satir);
-    n = sim.qrMetni(b, qr, sizeof qr);
+    n = kazazedeMetni(sim.kit()[b], ayar.kitNo, b, t, qr, sizeof qr, kQrBuyuk);
     std::printf("%s[%d bayt]\n", qr, n);
-    if (html != nullptr) qrYaz(html, satir, qr, sim.kol());
+    if (html != nullptr) qrYaz(html, satir, qr);
   }
   int bakilmayan = 0;
   for (int i = 0; i < sim.sahneAdedi(); ++i) {

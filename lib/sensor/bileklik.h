@@ -1,6 +1,6 @@
 // Bilekteki ve parmaktaki cihazdan gelen okumaları değerlendirir. İkisi de aynı biçimde okuma
-// gönderir, aynı kurallarla değerlendirilir. Renge bilekten nabız, parmaktan oksijen girer;
-// parmağın nabzı yalnız bilek cihazını denetler (akis.h, anlikBulgular).
+// gönderir, aynı kurallarla değerlendirilir. Renge parmağın nabzı ve
+// oksijeni girer; parmak nabız bulamazsa bileğin nabzı (akis.h, anlikBulgular).
 //
 // Donanımdan bağımsızdır: sensör sürücüsü (donanım gelince yazılacak) bilekliğin
 // gönderdiği her okumayı BileklikOkuma'ya çevirip ekle() ile verir. Saat de
@@ -32,7 +32,7 @@
 
 // Cihazın gönderdiği bir okuma. Bileklik saniyede yaklaşık bir okuma gönderir.
 struct BileklikOkuma {
-  uint32_t zamanMs = 0;    // çanta ünitesinin saatine göre okuma zamanı
+  uint32_t zamanMs = 0;    // merkezin saatine göre okuma zamanı
   bool temas = false;      // sensör deriye değiyor mu?
   bool kipirdama = false;  // ivmeölçer kıpırdama görüyor mu? (ivmeölçer yoksa hep false)
   int kalite = 0;          // sinyal kalitesi, 0-100 (sensörün kendi güven değeri)

@@ -19,7 +19,7 @@ Karar beklerkenKarar(const Bulgular& b) {
 // Nabızsız geçen süre: yalnız bilek ya da parmak cihazı takılıyken sayılır.
 void nabizsizSay(Kazazede& k, uint32_t simdiMs) {
   const Bulgular& b = k.bulgular;
-  if (b.nabizVar == Cevap::Evet || k.parmak.nabizVar(simdiMs) == Cevap::Evet) {
+  if (b.nabizVar == Cevap::Evet) {
     k.nabizsiz = false;
     k.nabizsizUzun = false;
     return;
@@ -56,7 +56,7 @@ void kotuRengiIzle(Kazazede& k, Renk renk, uint32_t simdiMs) {
 // çağrılsın. Sarı yazılır: sarıda kalırsa çağrılmaz, personel daha kötüsünü görmüştü.
 void duzelmeyiIzle(Kazazede& k, Renk renk, uint32_t simdiMs) {
   const bool duzgun = renk == Renk::Sari || renk == Renk::Yesil;
-  if (!k.olculdu || k.ziyaretRengi != Renk::Kirmizi || !duzgun) {
+  if (!k.olculdu || k.bakisRengi != Renk::Kirmizi || !duzgun) {
     k.duzeliyor = false;
     return;
   }
@@ -64,7 +64,7 @@ void duzelmeyiIzle(Kazazede& k, Renk renk, uint32_t simdiMs) {
     k.duzeliyor = true;
     k.duzelmeBasMs = simdiMs;
   }
-  if (farkMs(simdiMs, k.duzelmeBasMs) >= kDuzelmeMs) k.ziyaretRengi = Renk::Sari;
+  if (farkMs(simdiMs, k.duzelmeBasMs) >= kDuzelmeMs) k.bakisRengi = Renk::Sari;
 }
 
 // Yeni dakika: toplamlar sıfırlanır.
@@ -135,16 +135,22 @@ Bulgular anlikBulgular(const Kazazede& k, uint32_t simdiMs) {
   Bulgular b;
   b.yas = k.bulgular.yas;
   b.nabizsizUzun = k.nabizsizUzun;
-  b.nabizVar = k.bileklik.nabizVar(simdiMs);
-  b.nabizHizi = k.bileklik.nabiz(simdiMs);
   const Cevap parmakta = k.parmak.nabizVar(simdiMs);
-  if (b.nabizVar == Cevap::Hayir && parmakta == Cevap::Evet) {
-    b.nabizVar = Cevap::Bilinmiyor;  // bilek cihazı kaymış
-  }
-  // Bilek cihazı yok; parmaktaki cihaz takılı ve daha önce bulduğu nabzı artık bulamıyor.
-  if (b.nabizVar == Cevap::Bilinmiyor && !takili(k.bileklik.durum(simdiMs)) &&
-      parmakta == Cevap::Hayir && k.sonOksijen > 0) {
+  const Cevap bilekte = k.bileklik.nabizVar(simdiMs);
+  // Parmağın değeri eski (o an ölçemiyor), bileğinki yeni mi?
+  const bool bilekYeni = bilekte == Cevap::Evet &&
+                         k.bileklik.durum(simdiMs) == SensorDurumu::Gecerli &&
+                         k.parmak.durum(simdiMs) != SensorDurumu::Gecerli;
+  if (parmakta == Cevap::Evet && !bilekYeni) {
+    b.nabizVar = Cevap::Evet;
+    b.nabizHizi = k.parmak.nabiz(simdiMs);
+  } else if (bilekte == Cevap::Evet) {
+    b.nabizVar = Cevap::Evet;
+    b.nabizHizi = k.bileklik.nabiz(simdiMs);
+  } else if (bilekte == Cevap::Hayir) {
     b.nabizVar = Cevap::Hayir;
+  } else if (parmakta == Cevap::Hayir && !takili(k.bileklik.durum(simdiMs)) && k.sonOksijen > 0) {
+    b.nabizVar = Cevap::Hayir;  // bilek takılı değil; parmak bulduğu nabzı kaybetti
   }
   if (b.nabizVar != Cevap::Hayir) b.spo2 = k.parmak.spo2(simdiMs);
   return b;
@@ -158,7 +164,7 @@ SensorDurumu bilekDurumu(const Kazazede& k, uint32_t simdiMs) {
 }
 
 bool bilekOlcmuyor(const Kazazede& k, uint32_t simdiMs) {
-  return k.bulgular.nabizVar == Cevap::Bilinmiyor || !takili(bilekDurumu(k, simdiMs));
+  return k.bileklik.nabizVar(simdiMs) == Cevap::Bilinmiyor || !takili(bilekDurumu(k, simdiMs));
 }
 
 bool parmakOlcmuyor(const Kazazede& k, uint32_t simdiMs) {
@@ -203,95 +209,33 @@ Karar kazazedeKarari(const Kazazede& k, uint32_t simdiMs) {
   return triyaj(b);
 }
 
-Ziyaret::Ziyaret(Kazazede& k, uint32_t simdiMs)
-    : k_(k), ilk_(!k.olculdu), turSecildi_(k.turSecildi), basMs_(simdiMs), yas_(k.bulgular.yas) {
-  ilerle(simdiMs);
-}
-
-void Ziyaret::tur(Yas y, uint32_t simdiMs) {
-  if (ekran_ != Ekran::Tur) return;
-  yas_ = y;
-  turSecildi_ = true;
-  // Hemen kayda: ziyaret sürerken merkezin ekranı da doğru yaşın sınırlarını kullansın.
-  k_.bulgular.yas = y;
-  k_.turSecildi = true;
-  yasSoruluyor_ = false;
-  ilerle(simdiMs);
-}
-
-void Ziyaret::yasSor() {
-  if (ekran_ == Ekran::Bitti) return;
-  yasSoruluyor_ = true;
-  ekran_ = Ekran::Tur;
-}
-
-void Ziyaret::atla(uint32_t simdiMs) {
-  if (ekran_ == Ekran::Bitti) return;
-  bitir(simdiMs, true);
-}
-
-void Ziyaret::guncelle(uint32_t simdiMs) { ilerle(simdiMs); }
-
-Karar Ziyaret::karar(uint32_t simdiMs) const {
-  if (ekran_ == Ekran::Bitti) return kazazedeKarari(k_, simdiMs);
-  return beklerkenKarar(anlikBulgular(k_, simdiMs));
-}
-
-bool Ziyaret::sensorlerTakildi(uint32_t simdiMs) const {
-  return k_.bileklik.durum(simdiMs) != SensorDurumu::BagliDegil &&
-         k_.parmak.durum(simdiMs) != SensorDurumu::BagliDegil;
-}
-
-void Ziyaret::ilerle(uint32_t simdiMs) {
-  if (ekran_ == Ekran::Bitti) return;
-  if (!turSecildi_ || yasSoruluyor_) {
-    ekran_ = Ekran::Tur;
-    return;
+void yasSec(Kazazede& k, Yas yas) {
+  k.bulgular.yas = yas;
+  k.turSecildi = true;
+  // Hamilelik yalnız yetişkine sorulur: yaş sonradan düzeltildiyse cevabı silinir, soru atlanır.
+  const int hamilelik = static_cast<int>(Soru::Hamilelik);
+  if (yas != Yas::Yetiskin) {
+    k.bilgi.cevap[hamilelik] = SoruCevabi{};
+    if (k.bilgi.kalinan == hamilelik) k.bilgi.kalinan = hamilelik + 1;
   }
-
-  const Bulgular b = anlikBulgular(k_, simdiMs);
-  const Renk renk = triyaj(b).renk;
-  if (ilk_ && renk == Renk::Kirmizi) {  // etiketle ve geç
-    bitir(simdiMs);
-    return;
-  }
-
-  // Bir değer geldi, öteki gelmedi: kTekDegerMs beklenir, sonra "ölçülemedi" sayılır.
-  if (renk == Renk::Belirsiz || !degerEksik(b)) {
-    tekDeger_ = false;
-  } else if (!tekDeger_) {
-    tekDeger_ = true;
-    tekDegerMs_ = simdiMs;
-  }
-  const bool bekle = tekDeger_ && farkMs(simdiMs, tekDegerMs_) < kTekDegerMs;
-  const bool sureDoldu = ilk_ || farkMs(simdiMs, basMs_) >= kTekrarEnAzMs;
-  if (renk != Renk::Belirsiz && !bekle && sureDoldu) {
-    bitir(simdiMs);
-    return;
-  }
-  ekran_ = sensorlerTakildi(simdiMs) ? Ekran::Olcuyor : Ekran::SensorTak;
 }
 
-void Ziyaret::bitir(uint32_t simdiMs, bool yarida) {
-  if (turSecildi_) {
-    k_.turSecildi = true;
-    k_.bulgular.yas = yas_;
+void bakildi(Kazazede& k, uint32_t simdiMs) {
+  k.olculdu = true;
+  k.sonBakisMs = simdiMs;
+  k.bulgular = anlikBulgular(k, simdiMs);
+  k.bakisRengi = kazazedeKarari(k, simdiMs).renk;
+  if (farkMs(simdiMs, k.kotuRenkMs) <= kKotuRenkMs && k.bakisRengi != Renk::Belirsiz &&
+      dahaKotu(k.kotuRenk, k.bakisRengi)) {
+    k.bakisRengi = k.kotuRenk;
   }
-  k_.olculdu = true;
-  k_.sonZiyaretMs = simdiMs;
-  k_.bulgular = anlikBulgular(k_, simdiMs);
-
-  // Personel kazazedeyi bu hâlde gördü; sıradaki çağrılar buna göre.
-  k_.ziyaretRengi = kazazedeKarari(k_, simdiMs).renk;
-  if (farkMs(simdiMs, k_.kotuRenkMs) <= kKotuRenkMs && k_.ziyaretRengi != Renk::Belirsiz &&
-      dahaKotu(k_.kotuRenk, k_.ziyaretRengi)) {
-    k_.ziyaretRengi = k_.kotuRenk;
-  }
-  k_.ziyaretteNabizYok = k_.bulgular.nabizVar == Cevap::Hayir;
-  k_.nabizVardi = k_.bulgular.nabizVar == Cevap::Evet;
-  const bool goruldu = !yarida && k_.ziyaretRengi != Renk::Belirsiz;
-  k_.bilekSorunuGoruldu = goruldu && bilekOlcmuyor(k_, simdiMs);
-  k_.parmakSorunuGoruldu = goruldu && parmakOlcmuyor(k_, simdiMs);
-  k_.duzeliyor = false;
-  ekran_ = Ekran::Bitti;
+  k.bakistaNabizYok = k.bulgular.nabizVar == Cevap::Hayir;
+  k.nabizVardi = k.bulgular.nabizVar == Cevap::Evet;
+  // Yeni takılan cihazın ilk değeri bekleniyorsa (Okuyor) sorun olup olmadığı belli değildir.
+  const bool goruldu = k.bakisRengi != Renk::Belirsiz;
+  k.bilekSorunuGoruldu = goruldu && bilekOlcmuyor(k, simdiMs) &&
+                         k.bileklik.durum(simdiMs) != SensorDurumu::Okuyor;
+  k.parmakSorunuGoruldu = goruldu && parmakOlcmuyor(k, simdiMs) &&
+                          k.parmak.durum(simdiMs) != SensorDurumu::Okuyor;
+  k.duzeliyor = false;
 }

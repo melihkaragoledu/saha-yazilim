@@ -248,10 +248,10 @@ void nabizSatiri(Yazici& y, const Kazazede& k, const Bulgular& b, uint32_t simdi
   y.ekle("Nabız: %s", s);
   if (b.nabizHizi < 0) {
     const SensorDurumu bilek = bilekDurumu(k, simdiMs);
-    // Bilek cihazı çıkmışsa nabzın durduğunu parmak cihazı bulmuştur (akis.h).
-    const bool takili = !cihazSorunu(bilek) || !cihazSorunu(k.parmak.durum(simdiMs));
+    const SensorDurumu parmak = k.parmak.durum(simdiMs);
+    const bool takili = !cihazSorunu(bilek) || !cihazSorunu(parmak);  // biri takılıysa yeter
     if (b.nabizVar == Cevap::Hayir && takili) y.ekle(" · cihaz takılı");
-    else y.ekle(" · %s", cihazYazisi(bilek));
+    else y.ekle(" · %s", cihazYazisi(cihazSorunu(parmak) ? bilek : parmak));
     if (k.sonNabiz > 0) y.ekle(" (son ölçülen %d)", k.sonNabiz);
   }
   y.ekle("\n");
@@ -366,12 +366,12 @@ int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut, bool bilgiVar) 
   veri[2] = evetHayir(k.olculdu);
   veri[3] = evetHayir(k.nabizDurduGoruldu);
   veri[4] = static_cast<uint8_t>(b.yas);
-  veri[5] = evetHayir(k.ziyaretteNabizYok) + 2 * evetHayir(k.nabizVardi) +
+  veri[5] = evetHayir(k.bakistaNabizYok) + 2 * evetHayir(k.nabizVardi) +
             4 * evetHayir(k.bilekSorunuGoruldu) + 8 * evetHayir(k.parmakSorunuGoruldu) +
             16 * evetHayir(k.nabizsizUzun);
   veri[6] = k.oyku;
-  veri[7] = static_cast<uint8_t>(k.ziyaretRengi);
-  yaz32(veri + 8, k.sonZiyaretMs);
+  veri[7] = static_cast<uint8_t>(k.bakisRengi);
+  yaz32(veri + 8, k.sonBakisMs);
   veri[12] = parca;
   bilgiPaketle(bilgiVar ? k.bilgi : Bilgi{}, veri + 13);
 
@@ -427,14 +427,14 @@ bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirM
   k.olculdu = veri[2] == 1;
   k.nabizDurduGoruldu = veri[3] == 1;
   k.bulgular.yas = static_cast<Yas>(veri[4]);
-  k.ziyaretteNabizYok = veri[5] % 2 == 1;
+  k.bakistaNabizYok = veri[5] % 2 == 1;
   k.nabizVardi = (veri[5] / 2) % 2 == 1;
   k.bilekSorunuGoruldu = (veri[5] / 4) % 2 == 1;
   k.parmakSorunuGoruldu = (veri[5] / 8) % 2 == 1;
   k.nabizsizUzun = (veri[5] / 16) % 2 == 1;
   k.oyku = veri[6];
-  k.ziyaretRengi = static_cast<Renk>(veri[7]);
-  k.sonZiyaretMs = oku32(veri + 8) + kaydirMs;
+  k.bakisRengi = static_cast<Renk>(veri[7]);
+  k.sonBakisMs = oku32(veri + 8) + kaydirMs;
   k.bilgi = bilgi;
   k.bilgi.zamanMs += kaydirMs;
 
@@ -599,7 +599,7 @@ int sonDakika(const Kazazede& k) {
 
 Renk sonRenk(const Kazazede& k) {
   const int i = sonDakika(k);
-  return i >= 0 ? k.gecmis.kayit(i).renk : k.ziyaretRengi;
+  return i >= 0 ? k.gecmis.kayit(i).renk : k.bakisRengi;
 }
 
 // --- QR metinleri ---
@@ -765,7 +765,7 @@ int kazazedeYaz(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, ch
     y.ekle("\n");
   }
   if (k.olculdu) {
-    int32_t gecen = farkMs(simdiMs, k.sonZiyaretMs);
+    int32_t gecen = farkMs(simdiMs, k.sonBakisMs);
     if (gecen < 0) gecen = 0;
     y.ekle("Personel en son %d dk önce baktı\n", static_cast<int>(gecen / kDakikaMs));
   } else {

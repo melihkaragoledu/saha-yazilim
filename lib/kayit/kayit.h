@@ -4,7 +4,7 @@
 // olacağı için kit numarası üç hanelidir (proje kararı). Aynı yerde çalışan iki kitin
 // kazazedeleri karışmaz. Kodda kişisel bilgi yok: kayıt anonimdir.
 //
-// Kalıcı bellek: çanta ünitesi her kazazedenin kaydını kalıcı belleğe yazar (proje
+// Kalıcı bellek: merkez her kazazedenin kaydını kalıcı belleğe yazar (proje
 // kararı); çanta kapanıp açılınca geri okur. Dosyaya yazan kod aşağıda (kitKaydet).
 // Biçim: her değer bir bayt. Sayılarda 255 = yok ya da bilinmiyor; 254'ten büyük değer
 // 254'te kesilir. Evet/hayır: 1 ya da 0. Seçenekler (yaş grubu, renk...) triyaj.h'deki
@@ -13,15 +13,15 @@
 //   Başlık, 39 bayt:
 //     0     sürüm (kKayitSurumu)
 //     1     yaş grubu seçildi mi
-//     2     ziyaret bitti mi
+//     2     bakıldı mı
 //     3     nabız bir kez "yok" görüldü mü
 //     4     yaş grubu
-//     5     sıranın bilgileri (akis.h), değerlerin toplamı: 1 son ziyarette nabız yoktu,
+//     5     sıranın bilgileri (akis.h), değerlerin toplamı: 1 son bakışta nabız yoktu,
 //           2 nabız vardı, 4 bilek sorunu görüldü, 8 parmak sorunu görüldü, 16 nabız 15
 //           dakikadır yok
 //     6     olay (düşme, yanık...; değerlerin toplamı, bkz. akis.h)
-//     7     ziyaret rengi
-//     8-11  son ziyaretin bittiği an (ms)
+//     7     son bakıştaki renk
+//     8-11  son bakışın zamanı (ms)
 //     12    parça sayısı
 //     13    konuşabiliyor mu (bilgi.h): 0 sorulmadı, 1 evet, 2 hayır
 //     14    bilgiler tamamlandı mı
@@ -56,11 +56,10 @@
 //     ve son ölçülen), olay (düşme, yanık...),
 //     söyledikleri (bilgi.h), takip süresi ve değişim: 30, 20, 10, 5 dakika önceki ve son
 //     dakikanın ortalamaları.
-// Metin personel bilekliğinde en çok 858 bayt olmalı (QR sürüm 20): personel bilekliğinin 240 piksellik ekranında
-// daha uzun metnin kareleri 1 piksele düşer, telefon okuyamaz. Uzun gelirse
+// Küçük QR'da metin en çok 858 bayt (QR sürüm 20): daha uzununun kareleri küçük kalır,
+// telefon okuyamaz. Uzun gelirse
 // kazazedenin metni kısalır: önce şikâyet, hamilelik ve son yemek, sonra değişim çıkar.
-// Merkezin ekranı büyüktür, sınırı 1200 bayt. Testler denetler.
-// QR resmini kol ünitesi çizer (10. adım).
+// Tabletin ekranı büyüktür, sınırı 1200 bayt. Testler denetler. QR resmi: lib/qr/qr.h.
 
 #pragma once
 
@@ -93,7 +92,7 @@ int kazazedePaketle(const Kazazede& k, uint8_t* veri, int boyut, bool bilgiVar =
 
 // Kaydı k'ye geri yükler. k'nin dakika kaydı boş olmalı (ör. yeni açılmış çanta).
 // Veri bozuksa ya da sürüm farklıysa false döner ve k'ye dokunmaz.
-// kaydirMs kayıttaki bütün zamanlara eklenir (son ziyaret, dakikalar); bkz. kitYukle.
+// kaydirMs kayıttaki bütün zamanlara eklenir (son bakış, dakikalar); bkz. kitYukle.
 bool kazazedeCoz(const uint8_t* veri, int uzunluk, Kazazede& k, uint32_t kaydirMs = 0);
 
 // --- Kalıcı bellekteki dosya ---
@@ -144,7 +143,7 @@ bool arsivOku(int no, Kazazede kit[], int adet, int kitNo, uint32_t simdiMs);
 // Kazazedenin bilinen son dakikasının sırası (Gecmis::kayit); yoksa -1. Yeni olaydan önce
 // bileklikler çıkarılır: sondaki rengi belirsiz dakikalar atlanır.
 int sonDakika(const Kazazede& k);
-// O dakikanın rengi; dakika yoksa son ziyaretteki renk.
+// O dakikanın rengi; dakika yoksa son bakıştaki renk.
 Renk sonRenk(const Kazazede& k);
 
 // --- QR metinleri ---
@@ -159,7 +158,7 @@ int olayOzeti(const Kazazede kazazedeler[], int adet, int kitNo, uint32_t simdiM
 
 // Bir kazazedenin QR metni. Değişim son kGrafikDakika dakikanın; merkezdeki grafik de öyle.
 constexpr int kGrafikDakika = 30;
-constexpr int kQrKucuk = 858;   // personel bilekliğinin ekranına sığan en uzun metin (bayt)
-constexpr int kQrBuyuk = 1200;  // merkezin ekranında
+constexpr int kQrKucuk = 858;   // küçük QR'a sığan en uzun metin (bayt)
+constexpr int kQrBuyuk = 1200;  // tabletin ekranında
 int kazazedeMetni(const Kazazede& k, int kitNo, int bileklik, uint32_t simdiMs, char* yazi,
                   int boyut, int enFazla = kQrKucuk);

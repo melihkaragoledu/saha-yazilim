@@ -1,9 +1,8 @@
 // Titreşim ve ışık: desene göre motorun ya da ışığın ne zaman açık, ne zaman kapalı olacağı.
 //
-// Desen: açık, kapalı, açık... süreleri milisaniye; 0 ile biter (ör. kol.h'deki titreşim
-// desenleri). Donanım motoru ya da ışığı sık sık (en az 10 ms'de bir) "şu an açık mı?" diye
-// sorar ve pini buna göre açıp kapatır. Bu dosya donanıma dokunmaz, yalnız zamanı hesaplar;
-// bilgisayarda test edilir. Kol ünitesinin titreşim motoru kol.h'de (TitresimMotoru).
+// Desen: açık, kapalı, açık... süreleri milisaniye; 0 ile biter. Donanım motoru ya da
+// ışığı sık sık (en az 10 ms'de bir) "şu an açık mı?" diye sorar ve pini buna göre açıp
+// kapatır. Bu dosya donanıma dokunmaz, yalnız zamanı hesaplar; bilgisayarda test edilir.
 //
 // Saat uint32_t milisaniye; yaklaşık 49 günde başa döner. Zaman farkı int32_t'ye çevrilerek
 // bulunur: saat başa dönse de doğru çıkar (bkz. sensor.h, farkMs).
@@ -18,12 +17,13 @@ bool desenAcik(const int desen[], int32_t gecenMs);
 // Desenin toplam süresi, ms.
 int desenSuresi(const int desen[]);
 
-// Bilekliğin ışığı. Çanta sıradaki kazazedenin bilekliğine saniyede bir "yanıp sön" mesajı
+// Bilekliğin ışığı. Merkez sıradaki kazazedenin bilekliğine saniyede bir "yanıp sön" mesajı
 // gönderir (mesaj.h). Her mesaj ışığı 2 saniye daha yanıp söndürür; mesaj gelmezse (kazazede
 // artık sıradaki değil) ışık en geç 2 saniyede söner. Yanıp sönme saniyede bir: 0,5 saniye
 // yanık, 0,5 saniye sönük (proje kararı). Art arda gelen mesajlar yanıp sönmeyi baştan
 // başlatmaz, ışık düzenli yanıp söner. Saniyede 3'ten az yanıp sönme, ışığa duyarlı epilepsi
-// için güvenli sayılır (W3C, WCAG 2.3.1).
+// için güvenli sayılır (W3C, WCAG 2.3.1). "Bul" mesajının ışığı da aynı düzendedir; sönük
+// yarıda kazazedenin rengi yanar (donanim/bileklik/main.cpp).
 constexpr int32_t kYanipSonSureMs = 2000;
 constexpr int32_t kIsikYanikMs = 500;
 constexpr int32_t kIsikSonukMs = 500;

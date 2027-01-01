@@ -14,15 +14,6 @@ namespace {
 
 int soket = -1;
 
-void gonder(uint32_t adres, const uint8_t m[], int uzunluk) {
-  if (soket < 0 || uzunluk <= 0) return;
-  sockaddr_in hedef = {};
-  hedef.sin_family = AF_INET;
-  hedef.sin_port = htons(kAgKapisi);
-  hedef.sin_addr.s_addr = adres;
-  sendto(soket, m, uzunluk, 0, reinterpret_cast<sockaddr*>(&hedef), sizeof hedef);
-}
-
 }  // namespace
 
 bool agiAc() {
@@ -44,7 +35,7 @@ bool agiAc() {
   return true;
 }
 
-int mesajAl(uint8_t m[], uint32_t& kaynak) {
+int mesajAl(uint8_t m[]) {
   if (soket < 0) return 0;
   while (true) {
     uint8_t gelen[kMesajEnFazlaBayt + 1];
@@ -57,13 +48,15 @@ int mesajAl(uint8_t m[], uint32_t& kaynak) {
     if (gonderen.sin_addr.s_addr == inet_addr("10.42.0.1")) continue;
     if (n > kMesajEnFazlaBayt) continue;  // bizim mesajımız olamayacak kadar uzun
     for (int i = 0; i < n; ++i) m[i] = gelen[i];
-    kaynak = gonderen.sin_addr.s_addr;
     return n;
   }
 }
 
 void herkeseGonder(const uint8_t m[], int uzunluk) {
-  gonder(inet_addr("10.42.0.255"), m, uzunluk);
+  if (soket < 0 || uzunluk <= 0) return;
+  sockaddr_in hedef = {};
+  hedef.sin_family = AF_INET;
+  hedef.sin_port = htons(kAgKapisi);
+  hedef.sin_addr.s_addr = inet_addr("10.42.0.255");
+  sendto(soket, m, uzunluk, 0, reinterpret_cast<sockaddr*>(&hedef), sizeof hedef);
 }
-
-void adreseGonder(uint32_t adres, const uint8_t m[], int uzunluk) { gonder(adres, m, uzunluk); }

@@ -1,4 +1,5 @@
-// Nabız sensörünün (MAX30102) ham ışık değerlerinden bilekliğin okumasını çıkarır.
+// Nabız sensörünün (MAX30102) ham ışık değerlerinden bir okuma çıkarır. Bilekteki ve parmaktaki
+// sensör için aynıdır; ikisinin birer Ppg'si olur.
 //
 // Sensör deriye kırmızı ve kızılötesi ışık tutar, geri gelen ışığı ölçer. Kalp her
 // attığında deriye gelen kan artar, geri gelen ışık biraz azalır: değerlerde nabız
@@ -23,8 +24,8 @@
 //     değiştiyse sinyal bozuk sayılır. Bozuk okuma "nabız yok" kararına katılmaz
 //     (bileklik.h): kazazede kıpırdadı diye yanlış "nabız yok" çıkmaz.
 //   - Oksijen (SpO2): kırmızı ve kızılötesi dalganın oranından (R), elektronik kaynaklarda
-//     sık verilen yaklaşık formülle: SpO2 = 110 - 25 × R. Bu sensör için kalibre edilmedi;
-//     renge girmez: renk için oksijen parmaktaki cihazdan gelir.
+//     sık verilen yaklaşık formülle: SpO2 = 110 - 25 × R. Bu sensör için kalibre edilmedi.
+//     Renge yalnız parmaktaki sensörün oksijeni girer.
 // Sınırlar PpgAyarlari'nda; donanım gelince gerçek sinyalle denenip ayarlanacak.
 
 #pragma once
@@ -55,6 +56,12 @@ class Ppg {
   // Son pencereden okuma. Saniyede bir çağrılır. zamanMs boş kalır: çanta mesajın geldiği
   // anı yazar. Pencere dolmadan sinyal bozuk (kıpırdama) sayılır: karar verilmez.
   BileklikOkuma okuma();
+
+  // Bütün örnekleri siler (sensör sustu).
+  void bosalt() {
+    yaz_ = 0;
+    adet_ = 0;
+  }
 
   // Hesapta en çok bu kadar örnek tutulur (ör. saniyede 50 örnekle 12 saniye).
   static constexpr int kEnFazlaOrnek = 600;

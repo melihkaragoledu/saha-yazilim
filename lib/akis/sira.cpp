@@ -4,18 +4,18 @@
 
 namespace {
 
-// Son ziyaret biterken ya da sonra nabız vardı, şimdi yok.
+// Son bakışta ya da sonra nabız vardı, şimdi yok.
 bool nabizDurdu(const Kazazede& k, const Bulgular& b) {
   return k.nabizVardi && b.nabizVar == Cevap::Hayir;
 }
 
-// Son ziyaret biterken nabız yoktu, şimdi var.
+// Son bakışta nabız yoktu, şimdi var.
 bool nabizGeriGeldi(const Kazazede& k, const Bulgular& b) {
-  return k.ziyaretteNabizYok && b.nabizVar == Cevap::Evet;
+  return k.bakistaNabizYok && b.nabizVar == Cevap::Evet;
 }
 
 bool sensorSorunu(const Kazazede& k, Renk renk, uint32_t simdiMs) {
-  const bool sureDoldu = farkMs(simdiMs, k.sonZiyaretMs) >= kBelirsizMs;
+  const bool sureDoldu = farkMs(simdiMs, k.sonBakisMs) >= kBelirsizMs;
   if (renk == Renk::Belirsiz && sureDoldu) return true;
   if (bilekOlcmuyor(k, simdiMs) && !k.bilekSorunuGoruldu) {
     if (!yerinde(bilekDurumu(k, simdiMs)) || sureDoldu) return true;
@@ -64,16 +64,16 @@ bool kotulesti(Renk simdi, Renk onceki) {
   return simdi == Renk::Sari && onceki == Renk::Yesil;
 }
 
-int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint32_t simdiMs,
-                SiraOgesi sira[]) {
+bool acilGit(Sebep s, Renk r) {
+  if (s == Sebep::NabizDurdu) return true;
+  return r == Renk::Kirmizi && (s == Sebep::Kotulesti || s == Sebep::NabizDondu);
+}
+
+int siraHazirla(const Kazazede kazazedeler[], int adet, uint32_t simdiMs, SiraOgesi sira[]) {
   int n = 0;
-  bool bosBileklik = false;
   for (int i = 0; i < adet; ++i) {
     const Kazazede& k = kazazedeler[i];
-    if (!kullanimda(k, simdiMs)) {
-      bosBileklik = true;
-      continue;
-    }
+    if (!kullanimda(k, simdiMs)) continue;  // boş bileklik
     const Karar karar = kazazedeKarari(k, simdiMs);
     const Bulgular b = anlikBulgular(k, simdiMs);
     SiraOgesi o;
@@ -83,7 +83,7 @@ int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint
       o.sebep = Sebep::IlkBakis;
     } else if (nabizDurdu(k, b)) {
       o.sebep = Sebep::NabizDurdu;
-    } else if (kotulesti(karar.renk, k.ziyaretRengi) && !eksiktenSari(b)) {
+    } else if (kotulesti(karar.renk, k.bakisRengi) && !eksiktenSari(b)) {
       o.sebep = Sebep::Kotulesti;
     } else if (nabizGeriGeldi(k, b)) {
       o.sebep = Sebep::NabizDondu;
@@ -94,13 +94,8 @@ int siraHazirla(const Kazazede kazazedeler[], int adet, bool bakilmamisVar, uint
     }
     sira[n++] = o;
   }
-  if (bakilmamisVar && bosBileklik) {
-    SiraOgesi o;
-    o.sebep = Sebep::YeniKazazede;
-    sira[n++] = o;
-  }
 
-  // Öğe az (en çok kitteki kazazede sayısı + 1): eldeki kartları sıralar gibi, her öğe
+  // Öğe az (en çok kitteki kazazede sayısı): eldeki kartları sıralar gibi, her öğe
   // kendinden sonra gelenleri bir sağa kaydırarak yerine konur.
   for (int i = 1; i < n; ++i) {
     const SiraOgesi o = sira[i];
