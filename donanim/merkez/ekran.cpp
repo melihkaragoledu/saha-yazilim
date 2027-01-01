@@ -1424,6 +1424,9 @@ void ekraniCiz(SDL_Renderer* cizici, const Canta& canta, EkranSecimi& secim, uin
   if (secim.sayfa != MerkezSayfasi::Tablo && farkMs(simdiMs, secim.dokunmaMs) > kQrKapanmaMs) {
     secim.sayfa = MerkezSayfasi::Tablo;  // gizlilik: uzun süre dokunulmadı
   }
+  // Önce bütün pencere silinir: pencerenin boyu değişirse kenarda eski görüntü kalmasın.
+  SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
+  SDL_RenderClear(r);
   kutu(0, 0, kEn, kBoy, kZemin);
   if (secim.sayfa == MerkezSayfasi::Kazazede) kazazedeCiz(canta, secim.kazazede, simdiMs);
   else if (secim.sayfa == MerkezSayfasi::Qr) qrCiz(canta, secim.kazazede, simdiMs);
