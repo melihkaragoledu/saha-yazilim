@@ -538,7 +538,10 @@ bool kitKaydet(const Kazazede kit[], int adet, int kitNo, uint32_t simdiMs, cons
     std::remove(yeni);  // yarım dosya bırakılmaz; eski dosya duruyor
     return false;
   }
-  // Yeni dosya tamam: eskinin yerine konur. Arada elektrik kesilirse okuma ".yeni"yi bulur.
+  // Yeni dosya tamam: eskinin yerine konur. Tablette (Linux) eski dosya önce silinmez:
+  // elektrik tam o anda kesilirse eskisi ya da yenisi durur. Windows dolu adın üstüne
+  // koymaz; orada eskisi silinip yeniden denenir.
+  if (std::rename(yeni, dosya) == 0) return true;
   std::remove(dosya);
   return std::rename(yeni, dosya) == 0;
 }
